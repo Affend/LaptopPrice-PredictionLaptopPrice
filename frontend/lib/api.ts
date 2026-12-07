@@ -4,13 +4,50 @@
  * api.ts — Cara frontend mengambil data dari backend FastAPI.
  *
  * Semua angka yang tampil di website berasal dari sini (tidak ada angka hasil
- * yang ditulis manual di halaman). Alamat backend diatur lewat variabel
- * NEXT_PUBLIC_API_URL (default http://localhost:8000).
+ * yang ditulis manual di halaman).
+ *
+ * Alamat backend ditentukan dengan urutan:
+ * 1. Parameter URL ?api=https://... (mis. alamat Cloudflare Tunnel). Alamat ini
+ *    disimpan di browser (localStorage) sehingga cukup dibuka sekali.
+ *    ?api=reset menghapusnya kembali.
+ * 2. Alamat yang tersimpan di browser dari langkah 1.
+ * 3. Variabel NEXT_PUBLIC_API_URL saat build (default http://localhost:8000).
+ * Dengan begitu alamat backend yang berganti-ganti (tunnel) tidak perlu redeploy.
  */
 
 import { useCallback, useEffect, useState } from "react";
 
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+export const API_URL_BAWAAN = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+const KUNCI_SIMPAN = "laptopprice_api_url";
+
+function alamatSah(teks: string): string | null {
+  try {
+    const url = new URL(teks);
+    const lokal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    if (url.protocol === "https:" || (url.protocol === "http:" && lokal)) return url.origin;
+  } catch {
+    /* bukan URL */
+  }
+  return null;
+}
+
+/** Alamat backend yang sedang dipakai (lihat urutan di atas). */
+export function alamatApi(): string {
+  if (typeof window === "undefined") return API_URL_BAWAAN;
+  const param = new URLSearchParams(window.location.search).get("api");
+  if (param === "reset") {
+    localStorage.removeItem(KUNCI_SIMPAN);
+  } else if (param) {
+    const sah = alamatSah(param);
+    if (sah) localStorage.setItem(KUNCI_SIMPAN, sah);
+  }
+  return localStorage.getItem(KUNCI_SIMPAN) ?? API_URL_BAWAAN;
+}
+
+/** true jika alamat backend diatur lewat ?api= (bukan bawaan build). */
+export function alamatApiDiatur(): boolean {
+  return typeof window !== "undefined" && localStorage.getItem(KUNCI_SIMPAN) !== null;
+}
 
 /** Galat dari API, membawa kode status HTTP (0 = backend tidak bisa dihubungi). */
 export class GalatApi extends Error {
@@ -41,10 +78,11 @@ async function bacaGalat(respons: Response): Promise<GalatApi> {
 
 async function kirim<T>(path: string, init?: RequestInit): Promise<T> {
   let respons: Response;
+  const alamat = alamatApi();
   try {
-    respons = await fetch(`${API_URL}${path}`, { cache: "no-store", ...init });
+    respons = await fetch(`${alamat}${path}`, { cache: "no-store", ...init });
   } catch {
-    throw new GalatApi(`Backend tidak dapat dihubungi di ${API_URL}.`, 0);
+    throw new GalatApi(`Backend tidak dapat dihubungi di ${alamat}.`, 0);
   }
   if (!respons.ok) throw await bacaGalat(respons);
   return (await respons.json()) as T;

@@ -3,7 +3,7 @@
  */
 
 import type { ReactNode } from "react";
-import { API_URL, GalatApi } from "@/lib/api";
+import { alamatApi, GalatApi } from "@/lib/api";
 
 export function JudulHalaman({ judul, keterangan }: { judul: string; keterangan?: ReactNode }) {
   return (
@@ -65,20 +65,33 @@ export function Memuat({ teks = "Memuat data dari backend…" }: { teks?: string
 /** Pesan galat yang menjelaskan apa yang harus dilakukan pengguna. */
 export function PesanGalat({ galat, onCobaLagi }: { galat: GalatApi; onCobaLagi?: () => void }) {
   const backendMati = galat.status === 0;
-  // Website dibuka dari domain online (mis. Vercel) tetapi alamat API masih localhost:
-  // artinya NEXT_PUBLIC_API_URL belum diisi saat build, bukan backend pengunjung yang mati.
+  const API_URL = alamatApi();
+  // Website dibuka dari domain online (mis. Vercel) tetapi backend tidak terjangkau:
+  // alamat API masih localhost, atau tunnel di laptop pemilik sedang tidak menyala.
   const apiLokal = /localhost|127\.0\.0\.1/.test(API_URL);
   const situsOnline =
     typeof window !== "undefined" && !/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
-  if (backendMati && apiLokal && situsOnline) {
+  if (backendMati && situsOnline) {
     return (
       <div role="alert" className="rounded-xl border border-peringatan bg-peringatan-muda p-5 text-sm">
-        <p className="font-semibold text-tinta">Website ini belum terhubung ke backend online</p>
+        <p className="font-semibold text-tinta">
+          {apiLokal ? "Website ini belum terhubung ke backend" : "Backend sedang tidak aktif"}
+        </p>
         <p className="mt-2 text-tinta-2">
-          Frontend sudah online, tetapi alamat API-nya masih <code className="rounded bg-white px-1">{API_URL}</code> (komputer
-          lokal). Pemilik proyek perlu men-deploy backend, lalu mengisi variabel{" "}
-          <code className="rounded bg-white px-1">NEXT_PUBLIC_API_URL</code> di pengaturan hosting frontend dan melakukan
-          redeploy. Panduannya ada di README bagian “Deploy online”.
+          {apiLokal ? (
+            <>
+              Frontend sudah online, tetapi alamat API-nya masih <code className="rounded bg-white px-1">{API_URL}</code>{" "}
+              (komputer lokal).
+            </>
+          ) : (
+            <>
+              Backend di <code className="rounded bg-white px-1">{API_URL}</code> tidak menjawab. Backend dijalankan dari laptop
+              pemilik proyek lewat tunnel, jadi hanya aktif saat laptop dan tunnel menyala.
+            </>
+          )}{" "}
+          Pemilik proyek: jalankan backend + Cloudflare Tunnel, lalu buka website ini dengan{" "}
+          <code className="rounded bg-white px-1">?api=https://alamat-tunnel.trycloudflare.com</code> (panduan di README bagian
+          “Cloudflare Tunnel”).
         </p>
         {onCobaLagi && (
           <button onClick={onCobaLagi} className="mt-3 rounded-lg border border-sumbu bg-white px-3 py-1.5 font-medium hover:bg-halaman">

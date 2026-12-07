@@ -204,7 +204,7 @@ Prinsipnya **satu sumber kebenaran**:
 | File | Penjelasan |
 |---|---|
 | `siapkan.py` | Dijalankan otomatis di Docker: tunggu database, migrasi, lalu training jika belum ada model aktif atau file modelnya hilang. |
-| `tests/` | 76 tes pytest (lihat README). `conftest.py` menjalankan pipeline sekali per sesi tes dan membuat database SQLite sementara lewat migrasi Alembic. |
+| `tests/` | 80 tes pytest (lihat README). `conftest.py` menjalankan pipeline sekali per sesi tes dan membuat database SQLite sementara lewat migrasi Alembic. |
 | `analysis.ipynb` | Notebook analisis langkah demi langkah dengan penjelasan Markdown. |
 | `data/penyesuaian_harga.json` | 12 nilai HICP bulanan 2018, HICP Oktober 2026, kurs, dan sumber masing-masing. |
 

@@ -161,6 +161,35 @@ Buka <http://localhost:3000>. Frontend memanggil API di `http://localhost:8000`.
 
 ---
 
+## Cloudflare Tunnel: website Vercel + backend di laptop (gratis, tanpa kartu)
+
+Backend tetap berjalan di laptop, lalu dibuka ke internet lewat Cloudflare *quick tunnel*. Website Vercel hanya berfungsi **selama laptop & tunnel menyala**.
+
+1. Pasang `cloudflared` (sekali saja):
+   ```powershell
+   winget install Cloudflare.cloudflared
+   ```
+2. Jalankan backend, misalnya dengan Docker: `docker compose up`. Atau tanpa Docker: `uvicorn` di port 8000 (lihat Cara 2).
+3. Di terminal lain, buka tunnel ke backend:
+   ```powershell
+   cloudflared tunnel --url http://localhost:8000
+   ```
+   Salin alamat yang muncul, mis. `https://kata-kata-acak.trycloudflare.com`. **Biarkan terminal ini tetap terbuka.**
+4. Cek di browser: `https://kata-kata-acak.trycloudflare.com/api/health` harus menampilkan `"status":"ok"`.
+5. Buka website Vercel **sekali** dengan alamat tunnel di parameter `api`:
+   ```
+   https://laptopprice-predictionlaptopprice.vercel.app/?api=https://kata-kata-acak.trycloudflare.com
+   ```
+   Alamat ini disimpan di browser, jadi halaman lain langsung memakainya. Bagikan link lengkap ini ke orang lain (mis. dosen) agar browser mereka juga memakai tunnel tersebut.
+
+Catatan:
+- Alamat `trycloudflare.com` **berganti setiap kali** `cloudflared` dijalankan ulang. Ulangi langkah 5 dengan alamat baru; Vercel tidak perlu redeploy.
+- Untuk kembali ke alamat bawaan: buka `...vercel.app/?api=reset`.
+- CORS backend sudah mengizinkan `https://laptopprice-predictionlaptopprice.vercel.app` (dan preview deployment-nya) secara bawaan. Domain lain bisa ditambahkan lewat `CORS_ORIGINS`.
+- Website hanya menerima alamat `https://` (atau `http://localhost`) untuk parameter `api`.
+
+---
+
 ## Deploy online (frontend di Vercel, backend di layanan container)
 
 Frontend di Vercel hanya berisi tampilan. Agar link Vercel berfungsi untuk siapa saja, **backend juga harus online**. Backend memakai library ML yang besar, jadi jalankan sebagai container dari `backend/Dockerfile` di layanan seperti Render, Railway, Koyeb, atau Hugging Face Spaces (Docker). Cek batas paket gratisnya; sediakan RAM minimal ±512 MB.
@@ -205,7 +234,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Terdapat 76 tes:
+Terdapat 80 tes:
 - [test_metrics_and_models.py](backend/tests/test_metrics_and_models.py): metrik manual = `sklearn.metrics`, Normal Equation / Ridge manual = scikit-learn, Gradient Descent konvergen.
 - [test_preprocessing.py](backend/tests/test_preprocessing.py): parsing setiap format kolom, tidak ada data leakage, fitur dari form = fitur dari CSV.
 - [test_database.py](backend/tests/test_database.py): migrasi, versi model, hanya satu model aktif, JSON aman untuk PostgreSQL.

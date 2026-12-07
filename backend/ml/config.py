@@ -60,9 +60,9 @@ class Pengaturan(BaseSettings):
 
     # Origin frontend yang boleh memanggil API (CORS), dipisah koma
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
-    # Opsional: regex origin tambahan, mis. semua preview Vercel proyek ini:
-    # CORS_ORIGIN_REGEX=https://laptopprice-.*\.vercel\.app
-    cors_origin_regex: str | None = None
+    # Regex origin tambahan. Bawaan: website Vercel proyek ini beserta preview
+    # deployment-nya, agar website online bisa memanggil backend lewat tunnel.
+    cors_origin_regex: str | None = r"https://laptopprice-predictionlaptopprice(-[a-z0-9-]+)?\.vercel\.app"
 
     @field_validator("database_url")
     @classmethod
