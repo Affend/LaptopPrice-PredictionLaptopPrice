@@ -23,5 +23,7 @@ USER appuser
 
 EXPOSE 8000
 
-# Saat container menyala: tunggu DB -> migrasi -> training jika perlu -> server API
-CMD ["sh", "-c", "python siapkan.py && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# Saat container menyala: tunggu DB -> migrasi -> training jika perlu -> server API.
+# Port diambil dari variabel PORT (diisi otomatis oleh layanan hosting seperti
+# Render/Railway/Koyeb); jika tidak ada, memakai 8000.
+CMD ["sh", "-c", "python siapkan.py && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

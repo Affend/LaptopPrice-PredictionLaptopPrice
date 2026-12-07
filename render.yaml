@@ -1,0 +1,19 @@
+# Blueprint Render (opsional): deploy backend dari backend/Dockerfile.
+# Di dashboard Render: New -> Blueprint -> pilih repo ini.
+# Setelah backend online, isi NEXT_PUBLIC_API_URL di Vercel dengan alamatnya lalu redeploy.
+services:
+  - type: web
+    name: laptopprice-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      # Ganti dengan domain Vercel Anda (boleh lebih dari satu, dipisah koma)
+      - key: CORS_ORIGINS
+        value: https://laptopprice-predictionlaptopprice.vercel.app
+      # Opsional: alamat PostgreSQL (Neon/Supabase/Render). Jika tidak diisi,
+      # dipakai SQLite di dalam container: model dilatih ulang & riwayat
+      # prediksi hilang setiap kali server restart.
+      - key: DATABASE_URL
+        sync: false

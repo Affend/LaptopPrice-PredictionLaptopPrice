@@ -13,6 +13,7 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Lokasi folder penting (dihitung relatif terhadap file ini, jadi aman
@@ -59,6 +60,20 @@ class Pengaturan(BaseSettings):
 
     # Origin frontend yang boleh memanggil API (CORS), dipisah koma
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    # Opsional: regex origin tambahan, mis. semua preview Vercel proyek ini:
+    # CORS_ORIGIN_REGEX=https://laptopprice-.*\.vercel\.app
+    cors_origin_regex: str | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def _normalisasi_url_database(cls, url: str) -> str:
+        """Penyedia hosting (Render, Railway, Neon, Supabase, ...) biasanya memberi
+        alamat 'postgres://...' atau 'postgresql://...'. SQLAlchemy perlu nama
+        driver-nya, jadi diubah menjadi 'postgresql+psycopg://...'."""
+        for awalan in ("postgres://", "postgresql://"):
+            if url.startswith(awalan):
+                return "postgresql+psycopg://" + url[len(awalan):]
+        return url
 
 
 @lru_cache

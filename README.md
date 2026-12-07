@@ -161,6 +161,24 @@ Buka <http://localhost:3000>. Frontend memanggil API di `http://localhost:8000`.
 
 ---
 
+## Deploy online (frontend di Vercel, backend di layanan container)
+
+Frontend di Vercel hanya berisi tampilan. Agar link Vercel berfungsi untuk siapa saja, **backend juga harus online**. Backend memakai library ML yang besar, jadi jalankan sebagai container dari `backend/Dockerfile` di layanan seperti Render, Railway, Koyeb, atau Hugging Face Spaces (Docker). Cek batas paket gratisnya; sediakan RAM minimal ±512 MB.
+
+1. **Deploy backend.**
+   - Buat service dari repo GitHub ini dengan *root directory* `backend` (Dockerfile terdeteksi otomatis). Di Render bisa juga memakai `render.yaml` (New → Blueprint).
+   - Port diambil otomatis dari variabel `PORT` milik layanan hosting (default 8000).
+   - Saat menyala, backend otomatis membuat tabel dan melatih model (±10 detik).
+2. **Variabel lingkungan backend.**
+   - `CORS_ORIGINS=https://laptopprice-predictionlaptopprice.vercel.app` (domain Vercel Anda; pisahkan koma jika lebih dari satu). Untuk mengizinkan semua *preview deployment*, tambahkan `CORS_ORIGIN_REGEX=https://laptopprice-.*\.vercel\.app`.
+   - `DATABASE_URL` (opsional): PostgreSQL dari Neon/Supabase/Render. Format `postgres://...` diterima dan diubah otomatis. Tanpa ini dipakai SQLite di dalam container, sehingga riwayat prediksi hilang dan model dilatih ulang setiap kali server restart.
+3. **Cek backend.** Buka `https://<alamat-backend>/api/health`; harus muncul `"status":"ok"`.
+4. **Hubungkan Vercel.** Buka Project → Settings → Environment Variables, isi `NEXT_PUBLIC_API_URL=https://<alamat-backend>` (tanpa `/` di akhir), lalu **Redeploy**. Redeploy wajib karena nilai ini ditanam saat build. Pastikan *Root Directory* proyek Vercel = `frontend`.
+
+Catatan: server gratis biasanya "tidur" saat tidak dipakai, sehingga permintaan pertama bisa lambat (puluhan detik). Buka `/api/health` beberapa menit sebelum presentasi.
+
+---
+
 ## Melatih ulang model
 
 Setiap kali `python -m ml.train` dijalankan, terbentuk **nomor versi baru** di database. Model terpilih ditandai aktif, dan semua versi lama tetap bisa dilihat lewat dropdown di halaman Validasi & Evaluasi. Model aktif dimuat sekali saat API menyala, jadi **nyalakan ulang backend** setelah training.
@@ -187,7 +205,7 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Terdapat 72 tes:
+Terdapat 76 tes:
 - [test_metrics_and_models.py](backend/tests/test_metrics_and_models.py): metrik manual = `sklearn.metrics`, Normal Equation / Ridge manual = scikit-learn, Gradient Descent konvergen.
 - [test_preprocessing.py](backend/tests/test_preprocessing.py): parsing setiap format kolom, tidak ada data leakage, fitur dari form = fitur dari CSV.
 - [test_database.py](backend/tests/test_database.py): migrasi, versi model, hanya satu model aktif, JSON aman untuk PostgreSQL.

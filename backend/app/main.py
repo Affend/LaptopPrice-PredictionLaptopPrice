@@ -85,7 +85,8 @@ def buat_app(pembuat_session: sessionmaker[Session] | None = None, path_dataset:
     # CORS: izinkan website Next.js (origin berbeda port) memanggil API ini
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[o.strip() for o in pengaturan.cors_origins.split(",") if o.strip()],
+        allow_origins=[o.strip().rstrip("/") for o in pengaturan.cors_origins.split(",") if o.strip()],
+        allow_origin_regex=pengaturan.cors_origin_regex,
         allow_methods=["GET", "POST"],
         allow_headers=["*"],
     )
