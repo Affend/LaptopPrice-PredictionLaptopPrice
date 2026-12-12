@@ -2,22 +2,23 @@
 
 /* Token warna & huruf (dipakai sebagai kelas Tailwind, mis. text-tinta-2, bg-halaman) */
 @theme {
-  --color-halaman: #f9f9f7;
-  --color-permukaan: #fcfcfb;
-  --color-tinta: #0b0b0b;
-  --color-tinta-2: #52514e;
-  --color-redup: #898781;
-  --color-garis: #e1e0d9;
-  --color-sumbu: #c3c2b7;
+  --color-halaman: #f4f6f9;
+  --color-permukaan: #ffffff;
+  --color-tinta: #0f172a;
+  --color-tinta-2: #475569;
+  --color-redup: #64748b;
+  --color-garis: #e2e8f0;
+  --color-sumbu: #cbd5e1;
   --color-biru: #2a78d6;
   --color-biru-tua: #1c5cab;
-  --color-biru-muda: #e8f1fc;
+  --color-biru-muda: #eaf2fd;
   --color-oranye: #eb6834;
   --color-merah: #d03b3b;
-  --color-peringatan: #fab219;
-  --color-peringatan-muda: #fff6e0;
-  --color-baik: #006300;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-peringatan: #f59e0b;
+  --color-peringatan-muda: #fff7e6;
+  --color-baik: #0f7a3a;
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --shadow-kartu: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.05);
 }
 
 :root {
@@ -28,6 +29,8 @@ body {
   background: var(--color-halaman);
   color: var(--color-tinta);
   font-family: var(--font-sans);
+  font-size: 15.5px;
+  line-height: 1.6;
 }
 
 /* angka yang harus sejajar di kolom tabel / sumbu */
@@ -35,24 +38,43 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* scrollbar horizontal disembunyikan (daftar isi yang bisa digeser) */
+.tanpa-scrollbar {
+  scrollbar-width: none;
+}
+.tanpa-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* tabel data standar */
 .tabel {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
 }
 .tabel th {
   text-align: left;
   font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
   color: var(--color-tinta-2);
-  border-bottom: 1px solid var(--color-sumbu);
-  padding: 0.5rem 0.75rem;
+  background: #f8fafc;
+  border-bottom: 1px solid var(--color-garis);
+  padding: 0.65rem 0.85rem;
   white-space: nowrap;
 }
 .tabel td {
   border-bottom: 1px solid var(--color-garis);
-  padding: 0.5rem 0.75rem;
+  padding: 0.6rem 0.85rem;
   vertical-align: top;
+}
+.tabel tbody tr:hover td {
+  background: #f8fafc;
+}
+.tabel tbody tr:last-child td {
+  border-bottom: none;
 }
 .tabel td.kanan,
 .tabel th.kanan {
@@ -60,8 +82,19 @@ body {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.tabel tr.sorot td {
+.tabel tr.sorot td,
+.tabel tr.sorot:hover td {
   background: var(--color-biru-muda);
+}
+.tabel tr.sorot td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-biru);
+}
+
+/* bingkai tabel: sudut membulat + bisa digeser di layar kecil */
+.bingkai-tabel {
+  overflow-x: auto;
+  border: 1px solid var(--color-garis);
+  border-radius: 0.75rem;
 }
 
 /* KaTeX blok agar tidak meluber di layar kecil */

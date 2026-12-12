@@ -15,6 +15,7 @@ import {
   CartesianGrid,
   Cell,
   ComposedChart,
+  LabelList,
   Legend,
   Line,
   LineChart,
@@ -30,8 +31,38 @@ import {
 import { formatAngka } from "@/lib/format";
 import { WARNA, tintaDiAtas, warnaKorelasi } from "@/lib/warna";
 
-const TICK = { fill: WARNA.tintaRedup, fontSize: 12 };
+const TICK = { fill: "#475569", fontSize: 12.5 };
 const SUMBU = { stroke: WARNA.sumbu };
+
+/**
+ * Label angka di ujung batang horizontal (kanan untuk nilai positif, kiri untuk
+ * negatif), supaya nilai bisa dibaca tanpa harus menyorot batang.
+ */
+function labelUjungBatang(format: (v: number) => string) {
+  return function LabelUjung(props: { x?: number | string; y?: number | string; width?: number | string; height?: number | string; value?: unknown }) {
+    const x = Number(props.x ?? 0);
+    const y = Number(props.y ?? 0);
+    const w = Number(props.width ?? 0);
+    const h = Number(props.height ?? 0);
+    const v = Number(props.value ?? 0);
+    const kanan = Math.max(x, x + w);
+    const kiri = Math.min(x, x + w);
+    const positif = v >= 0;
+    return (
+      <text
+        x={positif ? kanan + 6 : kiri - 6}
+        y={y + h / 2}
+        dy="0.35em"
+        textAnchor={positif ? "start" : "end"}
+        fontSize={12}
+        fill="#334155"
+        className="angka"
+      >
+        {format(v)}
+      </text>
+    );
+  };
+}
 
 /**
  * Tick untuk sumbu logaritmik: deret 1-2-5 (atau pangkat 10 saja jika
@@ -62,7 +93,7 @@ export function ticksLog(nilai: number[], pangkatDua = false): { ticks: number[]
 // ---------------------------------------------------------------------------
 export function KotakTooltip({ judul, baris }: { judul?: ReactNode; baris: [ReactNode, ReactNode][] }) {
   return (
-    <div className="rounded-lg border border-garis bg-white px-3 py-2 text-xs shadow-sm">
+    <div className="max-w-xs rounded-lg border border-garis bg-white px-3 py-2 text-xs shadow-lg">
       {judul && <div className="mb-1 font-semibold text-tinta">{judul}</div>}
       <table>
         <tbody>
@@ -161,6 +192,7 @@ export function GrafikBatangH({
   lebarLabel = 140,
   tooltip,
   garisNol = divergen,
+  tampilNilai = true,
 }: {
   data: { label: string; nilai: number; info?: [ReactNode, ReactNode][] }[];
   formatNilai?: (v: number) => string;
@@ -169,22 +201,53 @@ export function GrafikBatangH({
   lebarLabel?: number;
   tooltip?: IsiTooltip<{ label: string; nilai: number; info?: [ReactNode, ReactNode][] }>;
   garisNol?: boolean;
+  /** tampilkan angka di ujung setiap batang */
+  tampilNilai?: boolean;
 }) {
   const isi: IsiTooltip<(typeof data)[number]> =
     tooltip ?? ((d) => ({ judul: d.label, baris: [["Nilai", formatNilai(d.nilai)], ...(d.info ?? [])] }));
-  const tinggi = Math.max(120, data.length * 30 + 40);
+  const tinggi = Math.max(120, data.length * 32 + 44);
+  const adaNegatif = data.some((d) => d.nilai < 0);
+  // ruang ekstra di kiri/kanan agar label angka di ujung batang tidak terpotong
+  const ruang = tampilNilai ? 64 : 24;
+  const maks = Math.max(0, ...data.map((d) => d.nilai));
+  const min = Math.min(0, ...data.map((d) => d.nilai));
+  const sela = (maks - min) * (tampilNilai ? 0.18 : 0.04);
   return (
     <ResponsiveContainer width="100%" height={tinggi}>
-      <BarChart data={data} layout="vertical" margin={{ top: 4, right: 24, bottom: 4, left: 4 }} barCategoryGap={4}>
-        <CartesianGrid stroke={WARNA.grid} horizontal={false} />
-        <XAxis type="number" tick={TICK} axisLine={SUMBU} tickLine={false} tickFormatter={(v) => formatNilai(Number(v))} />
-        <YAxis type="category" dataKey="label" tick={{ ...TICK, fill: WARNA.tintaKedua }} width={lebarLabel} axisLine={false} tickLine={false} interval={0} />
-        <Tooltip content={(p) => tampilkanTooltip(isi, p)} cursor={{ fill: "rgba(11,11,11,0.04)" }} />
-        {garisNol && <ReferenceLine x={0} stroke={WARNA.tintaRedup} />}
-        <Bar dataKey="nilai" radius={3} isAnimationActive={false}>
+      <BarChart
+        data={data}
+        layout="vertical"
+        margin={{ top: 4, right: ruang, bottom: 4, left: adaNegatif && tampilNilai ? 8 : 4 }}
+        barCategoryGap={5}
+      >
+        {!tampilNilai && <CartesianGrid stroke={WARNA.grid} horizontal={false} />}
+        <XAxis
+          type="number"
+          hide={tampilNilai}
+          domain={[adaNegatif ? min - sela : 0, maks + sela]}
+          tick={TICK}
+          axisLine={SUMBU}
+          tickLine={false}
+          tickFormatter={(v) => formatNilai(Number(v))}
+          allowDecimals
+        />
+        <YAxis
+          type="category"
+          dataKey="label"
+          tick={{ ...TICK, fill: "#1e293b" }}
+          width={lebarLabel}
+          axisLine={false}
+          tickLine={false}
+          interval={0}
+        />
+        <Tooltip content={(p) => tampilkanTooltip(isi, p)} cursor={{ fill: "rgba(15,23,42,0.04)" }} />
+        {garisNol && <ReferenceLine x={0} stroke="#94a3b8" />}
+        <Bar dataKey="nilai" radius={4} isAnimationActive={false}>
           {data.map((d, i) => (
             <Cell key={i} fill={divergen ? (d.nilai >= 0 ? WARNA.positif : WARNA.negatif) : warna} />
           ))}
+          {tampilNilai && <LabelList dataKey="nilai" content={labelUjungBatang(formatNilai)} />}
         </Bar>
       </BarChart>
     </ResponsiveContainer>
@@ -200,7 +263,7 @@ export function GrafikBatangKelompok({
   seri,
   formatNilai = (v) => formatAngka(v, 0),
   labelY,
-  tinggi = 300,
+  tinggi = 340,
 }: {
   data: Record<string, string | number>[];
   kunciLabel: string;
@@ -213,7 +276,16 @@ export function GrafikBatangKelompok({
     <ResponsiveContainer width="100%" height={tinggi}>
       <BarChart data={data} margin={{ top: 8, right: 8, bottom: 8, left: 8 }} barGap={2}>
         <CartesianGrid stroke={WARNA.grid} vertical={false} />
-        <XAxis dataKey={kunciLabel} tick={{ ...TICK, fontSize: 11 }} axisLine={SUMBU} tickLine={false} interval={0} />
+        <XAxis
+          dataKey={kunciLabel}
+          tick={{ ...TICK, fontSize: 12, fill: "#1e293b" }}
+          axisLine={SUMBU}
+          tickLine={false}
+          interval={0}
+          angle={-18}
+          textAnchor="end"
+          height={70}
+        />
         <YAxis
           tick={TICK}
           axisLine={false}

@@ -11,14 +11,26 @@
  *    disimpan di browser (localStorage) sehingga cukup dibuka sekali.
  *    ?api=reset menghapusnya kembali.
  * 2. Alamat yang tersimpan di browser dari langkah 1.
- * 3. Variabel NEXT_PUBLIC_API_URL saat build (default http://localhost:8000).
- * Dengan begitu alamat backend yang berganti-ganti (tunnel) tidak perlu redeploy.
+ * 3. Variabel NEXT_PUBLIC_API_URL saat build, jika diisi.
+ * 4. Jika website dibuka dari domain online (mis. Vercel): domain yang SAMA
+ *    (backend FastAPI berjalan di Vercel dan melayani /api/...).
+ * 5. Selain itu (laptop): http://localhost:8000.
  */
 
 import { useCallback, useEffect, useState } from "react";
 
-export const API_URL_BAWAAN = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
-const KUNCI_SIMPAN = "laptopprice_api_url";
+const API_URL_ENV = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+export const API_URL_BAWAAN = API_URL_ENV ?? "http://localhost:8000";
+// "_v2": alamat tunnel lama yang mungkin masih tersimpan di browser diabaikan,
+// sehingga pengunjung langsung memakai backend di Vercel.
+const KUNCI_SIMPAN = "laptopprice_api_url_v2";
+
+/** Alamat bawaan saat tidak ada ?api= yang tersimpan. */
+function alamatBawaan(): string {
+  if (API_URL_ENV) return API_URL_ENV;
+  const lokal = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+  return lokal ? "http://localhost:8000" : window.location.origin;
+}
 
 function alamatSah(teks: string): string | null {
   try {
@@ -41,7 +53,7 @@ export function alamatApi(): string {
     const sah = alamatSah(param);
     if (sah) localStorage.setItem(KUNCI_SIMPAN, sah);
   }
-  return localStorage.getItem(KUNCI_SIMPAN) ?? API_URL_BAWAAN;
+  return localStorage.getItem(KUNCI_SIMPAN) ?? alamatBawaan();
 }
 
 /** true jika alamat backend diatur lewat ?api= (bukan bawaan build). */

@@ -73,7 +73,7 @@ export default function HalamanEksplorasi() {
   const [sumbuX, setSumbuX] = useState<(typeof SUMBU_SEBAR)[number]["kunci"]>("ram");
 
   const judul = (
-    <JudulHalaman
+    <JudulHalaman label="Langkah 1 · Memahami data"
       judul="Eksplorasi Data"
       keterangan="Gambaran isi dataset sebelum dimodelkan. Semua angka dihitung backend langsung dari file CSV."
     />
@@ -134,7 +134,7 @@ export default function HalamanEksplorasi() {
           </>
         }
       >
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div>
             <h3 className="mb-1 text-sm font-medium">Harga (euro)</h3>
             <GrafikHistogram data={e.distribusi_harga} labelX="Harga (euro)" formatX={(v) => formatAngka(v, 0)} />
@@ -228,7 +228,7 @@ export default function HalamanEksplorasi() {
       </Kartu>
 
       <Kartu judul="Statistik deskriptif fitur numerik" keterangan="Dihitung dari data yang dipakai (setelah parsing teks menjadi angka).">
-        <div className="overflow-x-auto">
+        <div className="bingkai-tabel">
           <table className="tabel">
             <thead>
               <tr>
@@ -260,7 +260,7 @@ export default function HalamanEksplorasi() {
       </Kartu>
 
       <Kartu judul="Contoh data mentah" keterangan={`5 baris pertama ${r.nama_file}, apa adanya sebelum diproses.`}>
-        <div className="overflow-x-auto">
+        <div className="bingkai-tabel">
           <table className="tabel text-xs">
             <thead>
               <tr>

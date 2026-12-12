@@ -161,6 +161,24 @@ Buka <http://localhost:3000>. Frontend memanggil API di `http://localhost:8000`.
 
 ---
 
+## Deploy di Vercel (frontend + backend sekaligus, disarankan)
+
+`vercel.json` di root repo membuat Vercel membangun **dua service** dalam satu proyek: frontend Next.js dan backend FastAPI. Permintaan `/api/...` diarahkan ke backend, jadi website online (mis. `https://laptopprice-predictionlaptopprice.vercel.app`) langsung terhubung ke backend **tanpa laptop menyala dan tanpa `?api=`**.
+
+- Vercel tidak menjalankan training. Backend memakai **snapshot** hasil training di `backend/snapshot/` (database SQLite + file model). Saat berjalan di Vercel, snapshot disalin ke `/tmp` lalu dipakai (lihat `ml/config.py`).
+- Riwayat prediksi tersimpan selama server Vercel hidup, lalu kembali kosong saat server baru dinyalakan. Hasil evaluasi tetap sama karena berasal dari snapshot.
+- Setelah mengubah pipeline ML, buat ulang snapshot lalu commit & push:
+  ```powershell
+  cd backend
+  ```
+  ```powershell
+  .\.venv\Scripts\python.exe -m ml.snapshot
+  ```
+- Jangan isi `NEXT_PUBLIC_API_URL` di Vercel; tanpa variabel itu frontend otomatis memanggil `/api` di domain yang sama.
+- Permintaan pertama setelah lama tidak dipakai bisa butuh beberapa detik (server dinyalakan).
+
+---
+
 ## Cloudflare Tunnel: website Vercel + backend di laptop (gratis, tanpa kartu)
 
 Backend tetap berjalan di laptop, lalu dibuka ke internet lewat Cloudflare *quick tunnel*. Website Vercel hanya berfungsi **selama laptop & tunnel menyala**.

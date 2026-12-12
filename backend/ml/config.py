@@ -10,10 +10,12 @@ Nilai bisa diubah tanpa menyentuh kode, lewat variabel lingkungan atau file
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Lokasi folder penting (dihitung relatif terhadap file ini, jadi aman
@@ -23,6 +25,28 @@ FOLDER_PROYEK = FOLDER_BACKEND.parent
 FOLDER_DATA = FOLDER_BACKEND / "data"
 FOLDER_MODEL = FOLDER_BACKEND / "models"
 FOLDER_OUTPUT = FOLDER_BACKEND / "outputs"
+# Snapshot database + model untuk deploy serverless (dibuat oleh ml/snapshot.py)
+FOLDER_SNAPSHOT = FOLDER_BACKEND / "snapshot"
+
+
+def _url_database_bawaan() -> str:
+    """Alamat database jika DATABASE_URL tidak diisi.
+
+    - Biasa (laptop / tanpa Docker): file SQLite backend/laptopprice.db.
+    - Di Vercel (variabel VERCEL diisi otomatis oleh Vercel): sistem file
+      hanya bisa ditulis di /tmp, jadi snapshot database disalin ke sana
+      (sekali per instance) lalu dipakai. Riwayat prediksi tersimpan selama
+      instance itu hidup, lalu kembali kosong saat instance baru dibuat.
+    """
+    if os.environ.get("VERCEL"):
+        folder = Path(os.environ.get("FOLDER_DB_SEMENTARA", "/tmp"))
+        tujuan = folder / "laptopprice.db"
+        sumber = FOLDER_SNAPSHOT / "laptopprice.db"
+        if not tujuan.exists() and sumber.exists():
+            folder.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(sumber, tujuan)
+        return f"sqlite:///{tujuan.as_posix()}"
+    return f"sqlite:///{(FOLDER_BACKEND / 'laptopprice.db').as_posix()}"
 
 # ---------------------------------------------------------------------------
 # Konstanta eksperimen (sengaja TIDAK bisa diubah lewat .env agar hasil yang
@@ -46,8 +70,9 @@ class Pengaturan(BaseSettings):
         env_ignore_empty=True,
     )
 
-    # Database: default SQLite (file lokal) agar bisa jalan tanpa Docker
-    database_url: str = f"sqlite:///{(FOLDER_BACKEND / 'laptopprice.db').as_posix()}"
+    # Database: default SQLite (file lokal) agar bisa jalan tanpa Docker;
+    # di Vercel memakai salinan snapshot di /tmp (lihat _url_database_bawaan)
+    database_url: str = Field(default_factory=_url_database_bawaan)
 
     # Lokasi dataset
     path_dataset: Path = FOLDER_DATA / "laptop_price.csv"
@@ -59,7 +84,8 @@ class Pengaturan(BaseSettings):
     faktor_inflasi: float | None = None
 
     # Origin frontend yang boleh memanggil API (CORS), dipisah koma
-    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    # (port 3001 dipakai frontend dev bila port 3000 sedang dipakai Docker)
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001"
     # Regex origin tambahan. Bawaan: website Vercel proyek ini beserta preview
     # deployment-nya, agar website online bisa memanggil backend lewat tunnel.
     cors_origin_regex: str | None = r"https://laptopprice-predictionlaptopprice(-[a-z0-9-]+)?\.vercel\.app"

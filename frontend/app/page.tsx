@@ -21,21 +21,31 @@ const HALAMAN = [
 export default function Beranda() {
   return (
     <div className="space-y-8">
-      <section className="pt-2">
-        <p className="text-sm font-medium text-biru">Tugas Besar Kecerdasan Buatan · Pengenalan Pola · Regresi</p>
-        <h1 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
-          LaptopPrice: prediksi harga laptop dari spesifikasinya
+      <section className="relative overflow-hidden rounded-3xl bg-linear-to-br from-[#123c73] via-biru-tua to-biru px-6 py-10 text-white shadow-kartu sm:px-10 sm:py-14">
+        <div aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/10" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-24 right-24 h-56 w-56 rounded-full bg-white/5" />
+        <p className="relative inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-white/90">
+          Tugas Besar Kecerdasan Buatan · Pengenalan Pola · Regresi
+        </p>
+        <h1 className="relative mt-4 max-w-3xl text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
+          Prediksi harga laptop dari spesifikasinya
         </h1>
-        <p className="mt-3 max-w-3xl text-lg text-tinta-2">
+        <p className="relative mt-4 max-w-2xl text-base text-white/85 sm:text-lg">
           Sistem ini memperkirakan harga laptop berdasarkan merek, prosesor, RAM, penyimpanan, layar, dan fitur lain
-          menggunakan <b className="text-tinta">Regresi Linear Berganda</b> yang diimplementasikan manual dengan NumPy, lalu
+          menggunakan <b className="text-white">Regresi Linear Berganda</b> yang diimplementasikan manual dengan NumPy, lalu
           memvalidasi hasilnya secara menyeluruh.
         </p>
-        <div className="mt-5 flex flex-wrap gap-3">
-          <Link href="/prediksi" className="rounded-lg bg-biru px-4 py-2 font-medium text-white hover:bg-biru-tua">
-            Coba prediksi harga
+        <div className="relative mt-7 flex flex-wrap gap-3">
+          <Link
+            href="/prediksi"
+            className="rounded-xl bg-white px-5 py-2.5 font-semibold text-biru-tua shadow-sm transition hover:bg-biru-muda"
+          >
+            Coba prediksi harga →
           </Link>
-          <Link href="/evaluasi" className="rounded-lg border border-sumbu bg-permukaan px-4 py-2 font-medium hover:bg-halaman">
+          <Link
+            href="/evaluasi"
+            className="rounded-xl border border-white/40 px-5 py-2.5 font-semibold text-white transition hover:bg-white/10"
+          >
             Lihat hasil validasi
           </Link>
         </div>
@@ -43,7 +53,7 @@ export default function Beranda() {
 
       <RingkasanBeranda />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Kartu judul="Latar belakang">
           <div className="space-y-3 text-tinta-2">
             <p>
@@ -71,9 +81,9 @@ export default function Beranda() {
       </div>
 
       <Kartu judul="Diagram alur sistem" keterangan="Satu sumber kebenaran: semua angka di website berasal dari hasil training yang tersimpan di database.">
-        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+        <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
           {ALUR.map((langkah, i) => (
-            <li key={langkah.judul} className="relative rounded-lg border border-garis bg-halaman p-3">
+            <li key={langkah.judul} className="relative rounded-xl border border-biru/15 bg-biru-muda/50 p-4">
               <div className="flex items-center gap-2">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-biru text-xs font-semibold text-white">
                   {i + 1}
@@ -91,9 +101,9 @@ export default function Beranda() {
         </ol>
       </Kartu>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {HALAMAN.map((h) => (
-          <Link key={h.href} href={h.href} className="group rounded-xl border border-garis bg-permukaan p-4 hover:border-biru">
+          <Link key={h.href} href={h.href} className="group rounded-2xl border border-garis bg-permukaan p-5 shadow-kartu transition hover:-translate-y-0.5 hover:border-biru">
             <div className="font-semibold group-hover:text-biru">{h.judul} →</div>
             <p className="mt-1 text-sm text-tinta-2">{h.isi}</p>
           </Link>

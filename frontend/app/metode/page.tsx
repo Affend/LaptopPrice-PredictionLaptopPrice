@@ -33,7 +33,7 @@ const ISI = [
 export default function HalamanMetode() {
   return (
     <div className="space-y-6">
-      <JudulHalaman
+      <JudulHalaman label="Teori"
         judul="Penjelasan Metode"
         keterangan="Rumus-rumus yang dipakai sistem ini, dijelaskan dengan bahasa sederhana. Semua rumus diimplementasikan di backend/ml/ (model.py dan evaluation.py)."
       />
@@ -146,7 +146,7 @@ export default function HalamanMetode() {
 
       <Bagian id="metrik" judul="8. Metrik evaluasi">
         <p>Semua metrik dihitung pada skala harga asli (euro), setelah prediksi dikembalikan dengan <Rumus tex="e^{\hat{y}}" />.</p>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="rounded-lg border border-garis bg-white p-3">
             <b>MAE</b>: rata-rata besar kesalahan, dalam euro.
             <Rumus blok tex={String.raw`\text{MAE} = \frac{1}{n}\sum |y_i - \hat{y}_i|`} />

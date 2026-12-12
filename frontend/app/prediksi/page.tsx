@@ -23,6 +23,7 @@ import {
   formatRupiahSingkat,
   formatTanggal,
 } from "@/lib/format";
+import { labelFitur } from "@/lib/label";
 import type {
   HasilCariLaptop,
   HasilPrediksi,
@@ -142,7 +143,7 @@ function CariLaptop({ onPakai, idTerpakai }: { onPakai: (l: LaptopDataset) => vo
             {data.data.map((l) => (
               <li
                 key={l.id}
-                className={`flex items-start justify-between gap-3 rounded-lg border p-3 ${
+                className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 transition hover:border-biru/50 hover:shadow-sm ${
                   l.id === idTerpakai ? "border-biru bg-biru-muda" : "border-garis bg-white"
                 }`}
               >
@@ -221,8 +222,8 @@ function FormSpesifikasi({
 
   return (
     <form onSubmit={onKirim} className="space-y-6">
-      <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 text-sm font-semibold text-tinta-2">1. Laptop</legend>
+      <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <legend className="mb-3 flex w-full items-center gap-2 border-b border-garis pb-2 text-sm font-semibold text-tinta"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-biru-muda text-xs font-bold text-biru-tua">1</span>Laptop</legend>
         <Bidang label="Merek">
           <PilihTeks nilai={form.company} opsi={opsi.company} onUbah={(v) => ubahUmum({ company: v })} />
         </Bidang>
@@ -234,8 +235,8 @@ function FormSpesifikasi({
         </Bidang>
       </fieldset>
 
-      <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 text-sm font-semibold text-tinta-2">2. Prosesor, RAM & kartu grafis</legend>
+      <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <legend className="mb-3 flex w-full items-center gap-2 border-b border-garis pb-2 text-sm font-semibold text-tinta"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-biru-muda text-xs font-bold text-biru-tua">2</span>Prosesor, RAM & kartu grafis</legend>
         <div className="sm:col-span-2">
           <Bidang
             label="Prosesor (CPU)"
@@ -294,8 +295,8 @@ function FormSpesifikasi({
         </div>
       </fieldset>
 
-      <fieldset className="grid gap-4 sm:grid-cols-3">
-        <legend className="mb-2 text-sm font-semibold text-tinta-2">3. Penyimpanan (isi minimal satu)</legend>
+      <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <legend className="mb-3 flex w-full items-center gap-2 border-b border-garis pb-2 text-sm font-semibold text-tinta"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-biru-muda text-xs font-bold text-biru-tua">3</span>Penyimpanan (isi minimal satu)</legend>
         <Bidang label="SSD">
           <PilihAngka nilai={form.ssd_gb} opsi={tanpaNol(opsi.ssd_gb)} onUbah={(v) => setForm({ ...form, ssd_gb: v })} satuan="GB" labelNol="Tidak ada" />
         </Bidang>
@@ -308,8 +309,8 @@ function FormSpesifikasi({
         {kosongPenyimpanan && <p className="text-xs text-merah sm:col-span-3">Pilih minimal satu jenis penyimpanan.</p>}
       </fieldset>
 
-      <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 text-sm font-semibold text-tinta-2">4. Layar & berat</legend>
+      <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <legend className="mb-3 flex w-full items-center gap-2 border-b border-garis pb-2 text-sm font-semibold text-tinta"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-biru-muda text-xs font-bold text-biru-tua">4</span>Layar & berat</legend>
         <Bidang label="Ukuran layar">
           <PilihAngka nilai={form.inches} opsi={opsi.inches} onUbah={(v) => ubahUmum({ inches: v })} satuan="inci" />
         </Bidang>
@@ -439,13 +440,18 @@ function HasilPanel({ hasil, laptop }: { hasil: HasilPrediksi; laptop: LaptopDat
   const acuan = hasil.kontribusi.acuan.kategori;
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-biru/30 bg-biru-muda p-5">
-        <div className="text-sm text-tinta-2">Perkiraan harga setara hari ini</div>
-        <div className="mt-1 text-3xl font-semibold sm:text-4xl">{formatRupiahSingkat(hasil.harga_idr)}</div>
-        <div className="angka text-sm text-tinta-2">{formatRupiah(hasil.harga_idr)}</div>
-        <div className="mt-2 text-sm text-tinta-2">
-          Kisaran wajar (~95%): <b className="text-tinta">{formatRupiahSingkat(hasil.rentang_idr[0])}</b> sampai{" "}
-          <b className="text-tinta">{formatRupiahSingkat(hasil.rentang_idr[1])}</b>
+      <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-[#123c73] via-biru-tua to-biru p-6 text-white shadow-kartu">
+        <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10" />
+        <div className="relative text-xs font-semibold uppercase tracking-wider text-white/80">
+          Perkiraan harga setara hari ini
+        </div>
+        <div className="relative mt-1 text-4xl font-bold tracking-tight sm:text-5xl">{formatRupiahSingkat(hasil.harga_idr)}</div>
+        <div className="angka relative mt-1 text-sm text-white/75">{formatRupiah(hasil.harga_idr)}</div>
+        <div className="relative mt-4 inline-flex flex-wrap items-center gap-x-2 rounded-xl bg-white/15 px-3 py-2 text-sm">
+          <span className="text-white/80">Kisaran wajar (~95%):</span>
+          <b>{formatRupiahSingkat(hasil.rentang_idr[0])}</b>
+          <span className="text-white/70">–</span>
+          <b>{formatRupiahSingkat(hasil.rentang_idr[1])}</b>
         </div>
       </div>
 
@@ -512,7 +518,7 @@ function HasilPanel({ hasil, laptop }: { hasil: HasilPrediksi; laptop: LaptopDat
         <p className="mb-2 mt-1 text-xs text-tinta-2">
           Titik awal adalah <b>laptop acuan</b> seharga {formatEuro(hasil.kontribusi.harga_acuan_euro)} (tingkat harga dataset):{" "}
           {Object.entries(acuan)
-            .map(([k, v]) => `${k} = ${v}`)
+            .map(([k, v]) => `${labelFitur(k)} ${v}`)
             .join(", ")}
           , fitur numerik bernilai rata-rata data latih. Batang biru menaikkan harga, merah menurunkan, dibanding acuan
           tersebut. Contoh: “tanpa HDD” bisa bernilai negatif karena laptop rata-rata di data latih memiliki HDD. Fitur yang
@@ -546,7 +552,7 @@ function HasilPanel({ hasil, laptop }: { hasil: HasilPrediksi; laptop: LaptopDat
 function TabelRiwayat({ riwayat }: { riwayat: RiwayatPrediksi }) {
   if (riwayat.data.length === 0) return <p className="text-sm text-tinta-2">Belum ada prediksi.</p>;
   return (
-    <div className="overflow-x-auto">
+    <div className="bingkai-tabel">
       <table className="tabel">
         <thead>
           <tr>
@@ -643,7 +649,7 @@ function Prediktor({ opsi, onTersimpan }: { opsi: Opsi; onTersimpan: () => void 
         />
       </Kartu>
 
-      <div className="grid gap-6 xl:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
         <div className="xl:col-span-5">
           <Kartu
             judul="Spesifikasi laptop"
@@ -692,7 +698,7 @@ export default function HalamanPrediksi() {
 
   return (
     <div className="space-y-6">
-      <JudulHalaman
+      <JudulHalaman label="Coba model"
         judul="Prediksi Harga"
         keterangan="Pilih spesifikasi seperti yang tertulis di laptop (nama prosesor, kartu grafis, RAM, penyimpanan). Semua pilihan diambil dari dataset, beserta jumlah laptop yang memilikinya."
       />

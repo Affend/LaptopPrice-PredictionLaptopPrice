@@ -12,6 +12,7 @@ import { JudulHalaman, Kartu, KotakInfo, Lencana, StatTile, StatusApi } from "@/
 import { useApi } from "@/lib/api";
 import { formatAngka, formatEuro, formatIlmiah, formatPersen, formatTanggal } from "@/lib/format";
 import type { DaftarModel, Evaluasi, RingkasModel } from "@/lib/tipe";
+import { labelFitur, labelModel } from "@/lib/label";
 import { SERI } from "@/lib/warna";
 
 const DAFTAR_ISI = [
@@ -56,7 +57,7 @@ function Ringkasan({ e, baseline }: { e: Evaluasi; baseline?: RingkasModel }) {
         )}`;
   return (
     <Kartu
-      id="ringkasan"
+      id="ringkasan" nomor={1}
       judul="Ringkasan performa pada data uji"
       keterangan={
         <>
@@ -88,11 +89,11 @@ function Perbandingan({ e, idTerpilih }: { e: Evaluasi; idTerpilih: number }) {
   const run = e.perbandingan_run;
   return (
     <Kartu
-      id="perbandingan"
+      id="perbandingan" nomor={2}
       judul="Perbandingan semua model dengan baseline"
       keterangan="CV = rata-rata ± standar deviasi 5-Fold Cross Validation di data latih. Uji = data uji 20%. Perbaikan dihitung terhadap baseline yang selalu menebak rata-rata harga."
     >
-      <div className="overflow-x-auto">
+      <div className="bingkai-tabel">
         <table className="tabel">
           <thead>
             <tr>
@@ -112,7 +113,7 @@ function Perbandingan({ e, idTerpilih }: { e: Evaluasi; idTerpilih: number }) {
             {run.map((m) => (
               <tr key={m.id} className={m.id === idTerpilih ? "sorot" : ""}>
                 <td className="min-w-56">
-                  {m.label} {m.is_active && <Lencana warna="hijau">aktif</Lencana>}
+                  {labelModel(m.nama_model)} {m.is_active && <Lencana warna="hijau">aktif</Lencana>}
                 </td>
                 <td className="text-tinta-2">{implementasi(m.nama_model)}</td>
                 <td className="kanan">
@@ -137,7 +138,7 @@ function Perbandingan({ e, idTerpilih }: { e: Evaluasi; idTerpilih: number }) {
       <div className="mt-6">
         <GrafikBatangKelompok
           data={run.map((m) => ({
-            model: m.nama_model.replace("_", " ").replace("_", " "),
+            model: labelModel(m.nama_model),
             cv: m.cv.rmse.rata_rata,
             uji: m.metrik_uji.rmse,
           }))}
@@ -158,10 +159,10 @@ function Perbandingan({ e, idTerpilih }: { e: Evaluasi; idTerpilih: number }) {
 // ---------------------------------------------------------------------------
 function Pemilihan({ e }: { e: Evaluasi }) {
   const p = e.ringkasan_run.pemilihan_model;
-  const label = (nama: string) => e.perbandingan_run.find((m) => m.nama_model === nama)?.label ?? nama;
+  const label = labelModel;
   return (
     <Kartu
-      id="pemilihan"
+      id="pemilihan" nomor={3}
       judul="Bagaimana model aktif dipilih: aturan 1-SE"
       keterangan="Keputusan diambil hanya dari Cross Validation di data latih, bukan dari data uji, agar skor uji tetap jujur."
     >
@@ -178,7 +179,7 @@ function Pemilihan({ e }: { e: Evaluasi }) {
           Terpilih: <Angka>{label(p.model_terpilih)}</Angka>.
         </li>
       </ol>
-      <div className="mt-4 overflow-x-auto">
+      <div className="bingkai-tabel mt-4">
         <table className="tabel">
           <thead>
             <tr>
@@ -214,11 +215,11 @@ function CrossValidation({ e }: { e: Evaluasi }) {
   const celah = r.rmse.rata_rata - r.rmse_latih.rata_rata;
   return (
     <Kartu
-      id="cv"
+      id="cv" nomor={4}
       judul={`${cv.k}-Fold Cross Validation`}
       keterangan="Data latih dibagi 5 bagian; bergantian 4 bagian untuk melatih (preprocessing ikut di-fit ulang) dan 1 bagian untuk validasi."
     >
-      <div className="overflow-x-auto">
+      <div className="bingkai-tabel">
         <table className="tabel">
           <thead>
             <tr>
@@ -285,11 +286,11 @@ function PrediksiAktual({ e }: { e: Evaluasi }) {
   const titik = e.evaluasi.residual.titik;
   return (
     <Kartu
-      id="prediksi-aktual"
+      id="prediksi-aktual" nomor={5}
       judul="Prediksi vs aktual, dan residual (data uji)"
       keterangan="Kiri: titik di garis putus-putus berarti tebakan tepat; di bawah garis = model menebak terlalu murah. Kanan: residual = ln(aktual) − ln(prediksi); pola acak di sekitar 0 tanpa corong berarti asumsi linearitas & variansi konstan terpenuhi."
     >
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <GrafikSebar
           titik={titik.map((t) => ({
             x: t.aktual_euro,
@@ -327,21 +328,21 @@ function Normalitas({ e }: { e: Evaluasi }) {
   const normal = s.shapiro_p >= 0.05;
   return (
     <Kartu
-      id="normalitas"
+      id="normalitas" nomor={6}
       judul="Apakah residual berdistribusi normal?"
       keterangan="Regresi linear mengasumsikan error berdistribusi normal. Asumsi ini penting untuk rentang perkiraan harga (±1,96 × RMSE)."
     >
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
           <h3 className="mb-1 text-sm font-medium">Histogram residual ln(harga) + kurva normal</h3>
-          <GrafikHistogram data={histogram} labelX="Residual ln(harga)" garisNormal />
+          <GrafikHistogram data={histogram} labelX="Residual ln(harga)" formatX={(v) => formatAngka(v, 1)} garisNormal />
         </div>
         <div>
           <h3 className="mb-1 text-sm font-medium">Q-Q plot</h3>
           <GrafikSebar
             titik={e.evaluasi.qq_plot.titik.map((t) => ({ x: t.teoretis, y: t.sampel }))}
             labelX="Kuantil teoretis normal"
-            labelY="Kuantil residual terstandar"
+            labelY="Residual terstandar"
             formatX={(v) => formatAngka(v, 1)}
             formatY={(v) => formatAngka(v, 1)}
             garis="diagonal"
@@ -349,7 +350,7 @@ function Normalitas({ e }: { e: Evaluasi }) {
           />
         </div>
       </div>
-      <div className="mt-4 overflow-x-auto">
+      <div className="bingkai-tabel mt-4">
         <table className="tabel max-w-3xl">
           <tbody>
             <tr>
@@ -393,7 +394,7 @@ function Interval({ e }: { e: Evaluasi }) {
   if (!i) return null;
   return (
     <Kartu
-      id="interval"
+      id="interval" nomor={7}
       judul="Apakah rentang perkiraan harga bisa dipercaya?"
       keterangan="Halaman Prediksi menampilkan rentang exp(ln ŷ ± 1,96 × RMSE_log CV). Di sini klaim “~95%” diuji: berapa persen harga aktual data uji yang benar-benar jatuh di dalam rentangnya?"
     >
@@ -427,12 +428,12 @@ function Interval({ e }: { e: Evaluasi }) {
 // ---------------------------------------------------------------------------
 function KurvaBelajar({ e }: { e: Evaluasi }) {
   const lc = e.evaluasi.learning_curve;
-  if (!lc) return <Kartu id="learning-curve" judul="Learning curve"><p className="text-sm text-tinta-2">Baseline tidak memiliki learning curve.</p></Kartu>;
+  if (!lc) return <Kartu id="learning-curve" nomor={8} judul="Learning curve"><p className="text-sm text-tinta-2">Baseline tidak memiliki learning curve.</p></Kartu>;
   const akhir = lc[lc.length - 1];
   const sebelum = lc[lc.length - 3];
   return (
     <Kartu
-      id="learning-curve"
+      id="learning-curve" nomor={8}
       judul="Learning curve"
       keterangan="Error latih & validasi (rata-rata 5 fold) saat jumlah data latih ditambah sedikit demi sedikit."
     >
@@ -465,7 +466,7 @@ function KurvaBelajar({ e }: { e: Evaluasi }) {
 // ---------------------------------------------------------------------------
 function GradientDescent({ gd }: { gd?: Evaluasi }) {
   const h = gd?.evaluasi.loss_history;
-  if (!h) return <Kartu id="gradient-descent" judul="Kurva loss Gradient Descent"><StatusApi memuat teks="Memuat data Gradient Descent…" /></Kartu>;
+  if (!h) return <Kartu id="gradient-descent" nomor={9} judul="Kurva loss Gradient Descent"><StatusApi memuat teks="Memuat data Gradient Descent…" /></Kartu>;
   const semuaIterasi = Array.from(new Set(h.perbandingan_learning_rate.flatMap((k) => k.iterasi))).sort((a, b) => a - b);
   const data = semuaIterasi.map((it) => {
     const baris: Record<string, number | null> = { iterasi: it };
@@ -477,7 +478,7 @@ function GradientDescent({ gd }: { gd?: Evaluasi }) {
   });
   return (
     <Kartu
-      id="gradient-descent"
+      id="gradient-descent" nomor={9}
       judul="Kurva loss Gradient Descent"
       keterangan="MSE pada data latih di setiap iterasi untuk beberapa learning rate (sumbu Y logaritmik). Garis putus-putus = MSE solusi Normal Equation (titik terendah yang mungkin)."
     >
@@ -498,7 +499,8 @@ function GradientDescent({ gd }: { gd?: Evaluasi }) {
         garisAcuan={[{ y: h.loss_normal_equation, label: "Normal Equation" }]}
         tinggi={340}
       />
-      <table className="tabel mt-4 max-w-2xl">
+      <div className="bingkai-tabel mt-4 max-w-2xl">
+      <table className="tabel">
         <thead>
           <tr>
             <th>Learning rate</th>
@@ -516,6 +518,7 @@ function GradientDescent({ gd }: { gd?: Evaluasi }) {
           ))}
         </tbody>
       </table>
+      </div>
       <p className="mt-3 text-sm text-tinta-2">
         Learning rate terlalu kecil membuat penurunan lambat; di atas batas {formatAngka(h.learning_rate_maks_stabil, 3)} (= 2 dibagi
         nilai eigen terbesar matriks Hessian {formatAngka(h.eigen_hessian_maks, 2)}) loss justru membesar terus. Kurva yang divergen
@@ -531,13 +534,14 @@ function GradientDescent({ gd }: { gd?: Evaluasi }) {
 function Verifikasi({ e }: { e: Evaluasi }) {
   return (
     <Kartu
-      id="verifikasi"
+      id="verifikasi" nomor={10}
       judul="Verifikasi: perhitungan manual vs scikit-learn"
       keterangan="Membuktikan bahwa rumus yang ditulis sendiri dengan NumPy menghasilkan angka yang sama dengan library standar."
     >
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
           <h3 className="mb-2 text-sm font-semibold">Metrik model terpilih (data uji)</h3>
+          <div className="bingkai-tabel">
           <table className="tabel">
             <thead>
               <tr>
@@ -560,9 +564,11 @@ function Verifikasi({ e }: { e: Evaluasi }) {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
         <div>
           <h3 className="mb-2 text-sm font-semibold">Koefisien (bobot) antar-implementasi</h3>
+          <div className="bingkai-tabel">
           <table className="tabel">
             <thead>
               <tr>
@@ -584,6 +590,7 @@ function Verifikasi({ e }: { e: Evaluasi }) {
               ))}
             </tbody>
           </table>
+          </div>
           <p className="mt-2 text-xs text-tinta-2">
             Selisih sekitar 10⁻¹³ hanyalah pembulatan floating point, artinya identik. Gradient Descent berselisih sekitar 10⁻⁵
             karena berhenti setelah jumlah iterasi tertentu (pendekatan iteratif), bukan solusi eksak.
@@ -602,11 +609,11 @@ function ErrorGrup({ e }: { e: Evaluasi }) {
   const tipe = e.evaluasi.error_per_tipe;
   return (
     <Kartu
-      id="error-grup"
+      id="error-grup" nomor={11}
       judul="Error per merek dan per tipe laptop (data uji)"
       keterangan="MAPE per kelompok. Kelompok dengan sedikit data (n kecil) hasilnya kurang stabil. Bias negatif = model cenderung menebak terlalu murah."
     >
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
           <h3 className="mb-2 text-sm font-semibold">MAPE per merek</h3>
           <GrafikBatangH
@@ -625,6 +632,7 @@ function ErrorGrup({ e }: { e: Evaluasi }) {
         </div>
         <div>
           <h3 className="mb-2 text-sm font-semibold">Per tipe laptop</h3>
+          <div className="bingkai-tabel">
           <table className="tabel">
             <thead>
               <tr>
@@ -649,6 +657,7 @@ function ErrorGrup({ e }: { e: Evaluasi }) {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     </Kartu>
@@ -663,11 +672,11 @@ function TopError({ e }: { e: Evaluasi }) {
   const murah = t.filter((x) => x.arah === "terlalu murah").length;
   return (
     <Kartu
-      id="top-error"
+      id="top-error" nomor={12}
       judul="10 prediksi dengan error terbesar (data uji)"
       keterangan={`${murah} dari ${t.length} ditebak terlalu murah. Laptop seperti ini biasanya membawa nilai yang tidak terekam di kolom spesifikasi (seri premium, GPU kelas atas, merek langka).`}
     >
-      <div className="overflow-x-auto">
+      <div className="bingkai-tabel">
         <table className="tabel">
           <thead>
             <tr>
@@ -712,24 +721,24 @@ function TopError({ e }: { e: Evaluasi }) {
 // ---------------------------------------------------------------------------
 function KoefisienModel({ e }: { e: Evaluasi }) {
   const k = e.evaluasi.koefisien;
-  if (!k) return <Kartu id="koefisien" judul="Interpretasi koefisien"><p className="text-sm text-tinta-2">Baseline tidak memiliki koefisien.</p></Kartu>;
+  if (!k) return <Kartu id="koefisien" nomor={13} judul="Interpretasi koefisien"><p className="text-sm text-tinta-2">Baseline tidak memiliki koefisien.</p></Kartu>;
   const naik = k.filter((x) => x.koefisien > 0).slice(0, 5);
   const turun = [...k].reverse().filter((x) => x.koefisien < 0).slice(0, 5);
   const teratas = [...k].sort((a, b) => Math.abs(b.koefisien) - Math.abs(a.koefisien)).slice(0, 20);
   return (
     <Kartu
-      id="koefisien"
+      id="koefisien" nomor={13}
       judul="Interpretasi koefisien: fitur apa yang menaikkan & menurunkan harga?"
       keterangan="Karena target = ln(harga), koefisien w berarti harga dikali e^w, yaitu berubah (e^w − 1) × 100%, dengan fitur lain tetap."
     >
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
           <h3 className="mb-2 text-sm font-semibold">Paling menaikkan harga</h3>
           <ul className="space-y-1 text-sm">
             {naik.map((x) => (
               <li key={x.fitur} className="flex justify-between gap-3 border-b border-garis py-1">
                 <span>
-                  {x.fitur}
+                  {labelFitur(x.fitur)}
                   <span className="block text-xs text-redup">{x.keterangan}</span>
                 </span>
                 <span className="angka font-medium text-biru-tua">{formatPersen(x.efek_persen, 1, true)}</span>
@@ -743,7 +752,7 @@ function KoefisienModel({ e }: { e: Evaluasi }) {
             {turun.map((x) => (
               <li key={x.fitur} className="flex justify-between gap-3 border-b border-garis py-1">
                 <span>
-                  {x.fitur}
+                  {labelFitur(x.fitur)}
                   <span className="block text-xs text-redup">{x.keterangan}</span>
                 </span>
                 <span className="angka font-medium text-merah">{formatPersen(x.efek_persen, 1, true)}</span>
@@ -759,7 +768,7 @@ function KoefisienModel({ e }: { e: Evaluasi }) {
           lebarLabel={200}
           formatNilai={(v) => formatPersen(v, 0, true)}
           data={teratas.map((x) => ({
-            label: x.fitur,
+            label: labelFitur(x.fitur),
             nilai: x.efek_persen,
             info: [["Koefisien w", formatAngka(x.koefisien, 4)], ["Arti", x.keterangan]],
           }))}
@@ -767,7 +776,7 @@ function KoefisienModel({ e }: { e: Evaluasi }) {
       </div>
       <details className="mt-4">
         <summary className="cursor-pointer text-sm font-medium text-biru-tua">Tabel semua {k.length} koefisien</summary>
-        <div className="mt-2 overflow-x-auto">
+        <div className="bingkai-tabel mt-2">
           <table className="tabel">
             <thead>
               <tr>
@@ -781,7 +790,7 @@ function KoefisienModel({ e }: { e: Evaluasi }) {
             <tbody>
               {k.map((x) => (
                 <tr key={x.fitur}>
-                  <td>{x.fitur}</td>
+                  <td>{labelFitur(x.fitur)}</td>
                   <td className="text-tinta-2">{x.jenis}</td>
                   <td className="kanan">{formatAngka(x.koefisien, 4)}</td>
                   <td className="kanan">{formatPersen(x.efek_persen, 1, true)}</td>
@@ -806,13 +815,14 @@ function Multikolinearitas({ e }: { e: Evaluasi }) {
   const fiturLayar = ["Inches", "Lebar_px", "Tinggi_px", "PPI"];
   return (
     <Kartu
-      id="multikolinearitas"
+      id="multikolinearitas" nomor={14}
       judul="Multikolinearitas & Ridge Regression"
       keterangan="Multikolinearitas = beberapa fitur saling menjelaskan, sehingga bobotnya tidak stabil dan sulit ditafsirkan. Diukur dengan VIF (> 10 = tinggi) dan condition number matriks XᵀX."
     >
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
           <h3 className="mb-2 text-sm font-semibold">VIF fitur numerik (data latih)</h3>
+          <div className="bingkai-tabel">
           <table className="tabel">
             <thead>
               <tr>
@@ -824,17 +834,19 @@ function Multikolinearitas({ e }: { e: Evaluasi }) {
             <tbody>
               {m.vif_semua_fitur_numerik.map((v) => (
                 <tr key={v.fitur}>
-                  <td>{v.fitur}</td>
+                  <td>{labelFitur(v.fitur)}</td>
                   <td className={`kanan ${v.vif > 10 ? "font-semibold text-merah" : ""}`}>{formatAngka(v.vif, 1)}</td>
                   <td className="kanan">{vifPakai.has(v.fitur) ? formatAngka(vifPakai.get(v.fitur)!, 1) : "dibuang"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         </div>
         <div className="space-y-4">
           <div>
             <h3 className="mb-2 text-sm font-semibold">Condition number XᵀX per skenario</h3>
+            <div className="bingkai-tabel">
             <table className="tabel">
               <thead>
                 <tr>
@@ -855,6 +867,7 @@ function Multikolinearitas({ e }: { e: Evaluasi }) {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
           {m.kolom_identik_dibuang.length > 0 && (
             <KotakInfo judul="Kolinearitas sempurna yang terdeteksi otomatis">
@@ -869,7 +882,7 @@ function Multikolinearitas({ e }: { e: Evaluasi }) {
         </div>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
           <h3 className="text-sm font-semibold">Jalur koefisien Ridge (lebar, tinggi, PPI, inci dipakai bersama)</h3>
           <p className="mb-2 text-xs text-tinta-2">Makin besar α, bobot fitur yang saling berkorelasi menyusut ke nol dan menjadi stabil. α = 0 sama dengan OLS.</p>
@@ -880,7 +893,7 @@ function Multikolinearitas({ e }: { e: Evaluasi }) {
             }))}
             kunciX="alpha"
             xKategori
-            seri={fiturLayar.map((f, i) => ({ key: f, label: f, warna: SERI[i], titik: true }))}
+            seri={fiturLayar.map((f, i) => ({ key: f, label: labelFitur(f), warna: SERI[i], titik: true }))}
             labelX="Kekuatan penalti"
             labelY="Bobot (fitur terstandar)"
             formatY={(v) => formatAngka(v, 2)}
@@ -928,7 +941,7 @@ export default function HalamanEvaluasi() {
 
   return (
     <div className="space-y-6">
-      <JudulHalaman
+      <JudulHalaman label="Bagian terpenting · Penilaian utama"
         judul="Validasi & Evaluasi"
         keterangan="Bukti bahwa model benar-benar belajar dan perhitungan manualnya benar: pembanding baseline, cross validation, analisis residual, verifikasi terhadap scikit-learn, dan analisis error."
       />
@@ -943,12 +956,12 @@ export default function HalamanEvaluasi() {
         <>
           <div className="sticky top-14 z-10 -mx-4 border-b border-garis bg-halaman/95 px-4 py-3 backdrop-blur">
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm font-medium">
+              <label className="flex w-full min-w-0 items-center gap-2 text-sm font-medium sm:w-auto">
                 Versi model
                 <select
                   value={idModel ?? ""}
                   onChange={(ev) => setPilihan(Number(ev.target.value))}
-                  className="max-w-[22rem] rounded-lg border border-sumbu bg-white px-2 py-1.5 text-sm"
+                  className="min-w-0 flex-1 rounded-lg border border-sumbu bg-white px-2 py-1.5 text-sm sm:max-w-[22rem] sm:flex-none"
                 >
                   {versi.map((v) => {
                     const anggota = daftar.data!.data.filter((m) => m.nomor_versi === v);
@@ -965,7 +978,7 @@ export default function HalamanEvaluasi() {
                   })}
                 </select>
               </label>
-              <nav aria-label="Daftar isi" className="flex flex-1 gap-1 overflow-x-auto text-xs">
+              <nav aria-label="Daftar isi" className="tanpa-scrollbar flex flex-1 gap-1.5 overflow-x-auto text-xs">
                 {DAFTAR_ISI.map(([id, label]) => (
                   <a key={id} href={`#${id}`} className="whitespace-nowrap rounded-md px-2 py-1 text-tinta-2 hover:bg-permukaan hover:text-tinta">
                     {label}

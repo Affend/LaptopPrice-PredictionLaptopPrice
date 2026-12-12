@@ -28,7 +28,7 @@ export default function RingkasanBeranda() {
   );
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <StatTile label="Data laptop dipakai" nilai={formatAngka(kesehatan.data.jumlah_data, 0)} catatan="setelah pembersihan" />
+      <StatTile aksen label="Data laptop dipakai" nilai={formatAngka(kesehatan.data.jumlah_data, 0)} catatan="setelah pembersihan" />
       <StatTile
         label="Model aktif"
         nilai={<span className="text-base leading-snug">{aktif?.label ?? "Belum ada"}</span>}

@@ -5,11 +5,20 @@
 import type { ReactNode } from "react";
 import { alamatApi, GalatApi } from "@/lib/api";
 
-export function JudulHalaman({ judul, keterangan }: { judul: string; keterangan?: ReactNode }) {
+export function JudulHalaman({
+  judul,
+  keterangan,
+  label,
+}: {
+  judul: string;
+  keterangan?: ReactNode;
+  label?: string;
+}) {
   return (
-    <header className="mb-6">
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{judul}</h1>
-      {keterangan && <p className="mt-2 max-w-3xl text-tinta-2">{keterangan}</p>}
+    <header className="mb-8 rounded-2xl border border-biru/15 bg-gradient-to-br from-biru-muda via-white to-white px-5 py-6 shadow-kartu sm:px-8 sm:py-8">
+      {label && <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-biru">{label}</p>}
+      <h1 className="text-2xl font-bold tracking-tight text-tinta sm:text-3xl">{judul}</h1>
+      {keterangan && <p className="mt-3 max-w-3xl text-[0.95rem] text-tinta-2">{keterangan}</p>}
     </header>
   );
 }
@@ -20,20 +29,32 @@ export function Kartu({
   children,
   id,
   aksi,
+  nomor,
 }: {
   judul?: string;
   keterangan?: ReactNode;
   children: ReactNode;
   id?: string;
   aksi?: ReactNode;
+  /** nomor bagian (opsional), tampil sebagai lingkaran di depan judul */
+  nomor?: number;
 }) {
   return (
-    <section id={id} className="scroll-mt-20 rounded-xl border border-garis bg-permukaan p-4 sm:p-6">
+    <section id={id} className="scroll-mt-32 rounded-2xl border border-garis bg-permukaan p-5 shadow-kartu sm:p-7">
       {(judul || aksi) && (
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            {judul && <h2 className="text-lg font-semibold">{judul}</h2>}
-            {keterangan && <div className="mt-1 max-w-3xl text-sm text-tinta-2">{keterangan}</div>}
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-garis pb-4">
+          <div className="flex gap-3">
+            {nomor !== undefined ? (
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-biru text-sm font-semibold text-white">
+                {nomor}
+              </span>
+            ) : (
+              judul && <span aria-hidden className="mt-1 h-5 w-1 shrink-0 rounded-full bg-biru" />
+            )}
+            <div>
+              {judul && <h2 className="text-lg font-semibold leading-snug text-tinta sm:text-xl">{judul}</h2>}
+              {keterangan && <div className="mt-1.5 max-w-3xl text-sm leading-relaxed text-tinta-2">{keterangan}</div>}
+            </div>
           </div>
           {aksi}
         </div>
@@ -43,19 +64,34 @@ export function Kartu({
   );
 }
 
-export function StatTile({ label, nilai, catatan }: { label: string; nilai: ReactNode; catatan?: ReactNode }) {
+export function StatTile({
+  label,
+  nilai,
+  catatan,
+  aksen = false,
+}: {
+  label: string;
+  nilai: ReactNode;
+  catatan?: ReactNode;
+  /** true: tile disorot (latar biru muda) */
+  aksen?: boolean;
+}) {
   return (
-    <div className="rounded-xl border border-garis bg-permukaan p-4">
-      <div className="text-sm text-tinta-2">{label}</div>
-      <div className="mt-1 text-2xl font-semibold">{nilai}</div>
-      {catatan && <div className="mt-1 text-xs text-redup">{catatan}</div>}
+    <div
+      className={`rounded-2xl border p-4 shadow-kartu sm:p-5 ${
+        aksen ? "border-biru/25 bg-biru-muda" : "border-garis bg-permukaan"
+      }`}
+    >
+      <div className="text-xs font-semibold uppercase tracking-wide text-tinta-2">{label}</div>
+      <div className="angka mt-1.5 text-2xl font-bold text-tinta sm:text-[1.7rem]">{nilai}</div>
+      {catatan && <div className="mt-1 text-xs leading-snug text-redup">{catatan}</div>}
     </div>
   );
 }
 
 export function Memuat({ teks = "Memuat data dari backend…" }: { teks?: string }) {
   return (
-    <div role="status" className="flex items-center gap-3 rounded-xl border border-garis bg-permukaan p-6 text-tinta-2">
+    <div role="status" className="flex items-center gap-3 rounded-2xl border border-garis bg-permukaan p-6 text-tinta-2 shadow-kartu">
       <span className="h-4 w-4 animate-spin rounded-full border-2 border-sumbu border-t-biru" aria-hidden />
       {teks}
     </div>
@@ -71,6 +107,23 @@ export function PesanGalat({ galat, onCobaLagi }: { galat: GalatApi; onCobaLagi?
   const apiLokal = /localhost|127\.0\.0\.1/.test(API_URL);
   const situsOnline =
     typeof window !== "undefined" && !/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+  // Backend berjalan di domain yang sama (Vercel): biasanya server sedang dinyalakan
+  const backendSatuDomain = situsOnline && API_URL === window.location.origin;
+  if (backendMati && backendSatuDomain) {
+    return (
+      <div role="alert" className="rounded-xl border border-peringatan bg-peringatan-muda p-5 text-sm">
+        <p className="font-semibold text-tinta">Server backend belum menjawab</p>
+        <p className="mt-2 text-tinta-2">
+          Server sedang dinyalakan atau koneksi terputus. Tunggu beberapa detik lalu tekan <b>Coba lagi</b>.
+        </p>
+        {onCobaLagi && (
+          <button onClick={onCobaLagi} className="mt-3 rounded-lg border border-sumbu bg-white px-3 py-1.5 font-medium hover:bg-halaman">
+            Coba lagi
+          </button>
+        )}
+      </div>
+    );
+  }
   if (backendMati && situsOnline) {
     return (
       <div role="alert" className="rounded-xl border border-peringatan bg-peringatan-muda p-5 text-sm">

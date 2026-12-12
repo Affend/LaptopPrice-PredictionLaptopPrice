@@ -8,6 +8,8 @@ __pycache__/
 # Database lokal (SQLite)
 *.db
 *.sqlite3
+# ...kecuali snapshot untuk deploy Vercel (dibuat dengan: python -m ml.snapshot)
+!backend/snapshot/laptopprice.db
 
 # Model hasil training (bisa dibuat ulang dengan: python -m ml.train)
 backend/models/*
