@@ -13,7 +13,7 @@ Format dataset yang dipakai (hasil pemeriksaan file asli, 1275 baris, tanpa
 nilai kosong):
     Company, Product, TypeName, Inches, ScreenResolution, CPU_Company,
     CPU_Type, CPU_Frequency (GHz), RAM (GB), Memory, GPU_Company, GPU_Type,
-    OpSys, Weight (kg), Price (Euro)
+    OpSys, Weight (kg), Price (Euro), Price (IDR) [ditambahkan oleh ml/konversi_rupiah.py]
 Kolom RAM, berat, dan frekuensi CPU di file ini sudah berupa angka. Fungsi
 `ke_angka()` tetap menerima format teks seperti "8GB" / "1.37kg" agar
 pipeline juga bisa membaca versi dataset Kaggle yang belum dibersihkan.
@@ -33,21 +33,26 @@ import pandas as pd
 # Nama kolom di CSV -> nama kolom internal yang dipakai di seluruh kode.
 # Versi dataset Kaggle lain memakai nama berbeda (mis. "Ram", "Weight",
 # "Price_euros"), jadi keduanya dipetakan ke nama yang sama.
+#
+# Target model adalah HARGA RUPIAH ("Price (IDR)"), yang dibuat dari harga euro
+# asli oleh ml/konversi_rupiah.py (data/laptop_price_idr.csv). Harga euro asli
+# tetap dibawa sebagai "Harga_Euro_Asli" agar konversi bisa ditelusuri.
 PEMETAAN_KOLOM = {
     "RAM (GB)": "Ram",
     "Ram": "Ram",
     "Weight (kg)": "Weight",
     "Weight": "Weight",
     "CPU_Frequency (GHz)": "CPU_GHz",
-    "Price (Euro)": "Price_euros",
-    "Price_euros": "Price_euros",
+    "Price (IDR)": "Harga_Rp",
+    "Price (Euro)": "Harga_Euro_Asli",
+    "Price_euros": "Harga_Euro_Asli",
 }
 KOLOM_WAJIB = [
     "Company", "Product", "TypeName", "Inches", "ScreenResolution",
     "CPU_Company", "CPU_Type", "CPU_GHz", "Ram", "Memory",
-    "GPU_Company", "OpSys", "Weight", "Price_euros",
+    "GPU_Company", "OpSys", "Weight", "Harga_Rp",
 ]
-KOLOM_TARGET = "Price_euros"
+KOLOM_TARGET = "Harga_Rp"
 
 # Fitur numerik yang masuk model (semuanya distandardisasi).
 #
@@ -62,7 +67,7 @@ KOLOM_TARGET = "Price_euros"
 #    daripada dari 32 ke 36 GB. Yang berpengaruh adalah "berapa kali lipat",
 #    sehingga dengan log2, setiap penggandaan RAM menaikkan harga dengan
 #    persentase yang sama. Di 5-Fold CV (data latih), perubahan ini
-#    menurunkan RMSE regresi linear dari 389 ke 360 euro. Bentuk linear
+#    menurunkan RMSE regresi linear dari 389 ke 360 euro (dihitung saat target masih euro). Bentuk linear
 #    membuat laptop RAM 64 GB ditebak jauh terlalu mahal (ekstrapolasi).
 FITUR_NUMERIK = ["Inches", "Ram_log2", "Weight", "CPU_GHz", "PPI", "SSD_log2", "HDD_log2", "Flash_log2"]
 FITUR_NUMERIK_SEMUA = ["Inches", "Ram_log2", "Weight", "CPU_GHz", "Lebar_px", "Tinggi_px",
@@ -73,8 +78,12 @@ FITUR_SATUAN_ASLI = ["Inches", "Ram", "Weight", "CPU_GHz", "Lebar_px", "Tinggi_p
 # Fitur biner (0/1) TIDAK distandardisasi agar koefisiennya mudah dibaca:
 # "laptop dengan layar sentuh lebih mahal sekian persen".
 FITUR_BINER = ["Touchscreen", "IPS"]
-# Fitur kategori -> one-hot encoding
-FITUR_KATEGORI = ["Company", "TypeName", "CPU_Kategori", "GPU_Merek", "OS"]
+# Fitur kategori -> one-hot encoding.
+# "Seri" = lini produk dari kolom Product (mis. "ROG Strix", "Dell XPS", "Lenovo
+# Thinkpad"). Seri membedakan laptop dengan spesifikasi mirip tetapi kelas harga
+# berbeda. Di 5-Fold CV, fitur ini menurunkan RMSE regresi linear dari
+# ±9,4 juta ke ±7,9 juta rupiah dan MAPE dari 20,6% ke 16,5%.
+FITUR_KATEGORI = ["Company", "TypeName", "CPU_Kategori", "GPU_Merek", "OS", "Seri"]
 # Fitur numerik utama yang diberi suku kuadrat & interaksi (model polinomial)
 FITUR_POLINOMIAL = ["Ram_log2", "PPI", "SSD_log2", "Weight", "CPU_GHz"]
 
@@ -202,6 +211,34 @@ def merek_gpu(perusahaan: str) -> str:
     return perusahaan if perusahaan in ("Intel", "Nvidia", "AMD") else KATEGORI_LAINNYA
 
 
+def seri_produk(perusahaan: str, produk: str) -> str:
+    """Mengambil lini/seri produk dari nama produk.
+
+    Aturan: merek + kata pertama nama produk, mis.
+        Dell "XPS 13"                 -> "Dell Xps"
+        Lenovo "ThinkPad X1 Carbon"   -> "Lenovo Thinkpad"
+        HP "250 G6"                   -> "HP 250"
+    Khusus Asus ROG, seri dipisah lebih rinci karena harganya sangat berbeda:
+        "ROG Strix ..."     -> "ROG Strix"
+        "ROG Zephyrus ..."  -> "ROG Zephyrus"
+        "ROG GL703VD-..."   -> "ROG GL"   (kode model GL..., lini gaming menengah)
+        "ROG G701VI ..."    -> "ROG G"    (kode model G..., lini gaming kelas atas)
+    Seri yang muncul kurang dari 5 kali di data latih otomatis digabung menjadi
+    "Lainnya" oleh Preprocessor (sama seperti merek yang langka).
+    """
+    kata = re.sub(r"[^a-z0-9 ]", " ", str(produk).lower()).split()
+    perusahaan = str(perusahaan).strip()
+    if not kata:
+        return KATEGORI_LAINNYA
+    if kata[0] == "rog":
+        berikut = kata[1] if len(kata) > 1 else ""
+        if berikut in ("strix", "zephyrus"):
+            return f"ROG {berikut.title()}"
+        kode = re.match(r"(gl|gx|g)\d", berikut)
+        return f"ROG {kode.group(1).upper()}" if kode else "ROG"
+    return f"{perusahaan} {kata[0] if kata[0][0].isdigit() else kata[0].title()}"
+
+
 def sederhanakan_os(os_asli: str) -> str:
     """Menyederhanakan 9 nilai OpSys menjadi 5 kelompok.
 
@@ -286,6 +323,7 @@ def ekstrak_fitur(df: pd.DataFrame) -> pd.DataFrame:
     hasil["CPU_Kategori"] = [kategori_cpu(p, t) for p, t in zip(df["CPU_Company"], df["CPU_Type"])]
     hasil["GPU_Merek"] = df["GPU_Company"].map(merek_gpu)
     hasil["OS"] = df["OpSys"].map(sederhanakan_os)
+    hasil["Seri"] = [seri_produk(c, p) for c, p in zip(df["Company"], df["Product"])]
     return tambah_fitur_turunan(hasil)
 
 
@@ -306,7 +344,7 @@ def tambah_fitur_turunan(fitur: pd.DataFrame) -> pd.DataFrame:
 
 
 def target_log(df: pd.DataFrame) -> np.ndarray:
-    """Target model: y = ln(harga dalam euro).
+    """Target model: y = ln(harga dalam Rupiah).
 
     Kenapa memakai logaritma harga, bukan harga langsung?
     1. Distribusi harga miring ke kanan (skewness 1,51 di dataset ini):
@@ -314,8 +352,8 @@ def target_log(df: pd.DataFrame) -> np.ndarray:
        skewness menjadi -0,18 (hampir simetris), lebih cocok dengan asumsi
        regresi linear bahwa error berdistribusi normal.
     2. Pengaruh spesifikasi terhadap harga bersifat persentase (perkalian),
-       bukan penambahan tetap. Menambah RAM menaikkan harga laptop 300 euro
-       dan 3000 euro dengan persentase yang mirip, bukan dengan nominal yang
+       bukan penambahan tetap. Menambah RAM menaikkan harga laptop Rp6 juta
+       dan Rp60 juta dengan persentase yang mirip, bukan dengan nominal yang
        sama. Di skala log, efek perkalian menjadi penjumlahan -> linear.
     3. Variansi error lebih seragam (homoskedastis): tanpa log, error
        laptop mahal jauh lebih besar daripada laptop murah.
@@ -325,7 +363,7 @@ def target_log(df: pd.DataFrame) -> np.ndarray:
 
 
 KOLOM_INPUT = ["Company", "TypeName", "Inches", "Ram", "Weight", "CPU_GHz", "Lebar_px", "Tinggi_px",
-               "Touchscreen", "IPS", "SSD_GB", "HDD_GB", "Flash_GB", "CPU_Kategori", "GPU_Merek", "OS"]
+               "Touchscreen", "IPS", "SSD_GB", "HDD_GB", "Flash_GB", "CPU_Kategori", "GPU_Merek", "OS", "Seri"]
 
 
 def fitur_dari_input(data: dict) -> pd.DataFrame:

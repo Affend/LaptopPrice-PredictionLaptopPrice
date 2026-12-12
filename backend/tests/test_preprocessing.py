@@ -16,6 +16,7 @@ import pytest
 from ml.config import ambil_pengaturan
 from ml.model import buat_model
 from ml.preprocessing import (
+    seri_produk,
     FITUR_KATEGORI,
     FITUR_NUMERIK,
     Preprocessor,
@@ -121,7 +122,7 @@ def test_dataset_asli_terbaca_lengkap(data_asli):
     assert len(dibuang) == 1 and dibuang[0]["product"] == "Chromebook Plus"
     assert not F.isna().any().any()
     assert set(F["CPU_Kategori"]) <= {"Intel Core i7", "Intel Core i5", "Intel Core i3", "Intel Lainnya", "AMD"}
-    assert np.all(target_log(df) == np.log(df["Price_euros"]))
+    assert np.all(target_log(df) == np.log(df["Harga_Rp"]))
 
 
 # --------------------------- Preprocessor ----------------------------------
@@ -150,7 +151,7 @@ def _tabel_kecil(company, os_):
             "CPU_GHz": np.linspace(1.5, 3, n), "PPI": np.linspace(100, 200, n), "SSD_log2": np.linspace(0, 9, n),
             "HDD_log2": np.zeros(n), "Flash_log2": np.zeros(n), "Touchscreen": 0, "IPS": 0,
             "Company": company, "TypeName": "Notebook", "CPU_Kategori": "Intel Core i5",
-            "GPU_Merek": "Intel", "OS": os_,
+            "GPU_Merek": "Intel", "OS": os_, "Seri": "Seri X",
         }
     )
 
@@ -213,3 +214,22 @@ def test_kontribusi_fitur_menjumlah_ke_prediksi(data_asli):
         k = model.kontribusi(satu)
         total = k["intersep_log"] + sum(f["kontribusi_log"] for f in k["fitur"])
         assert total == pytest.approx(model.predict_log(satu)[0], abs=1e-10)
+
+
+@pytest.mark.parametrize(
+    "company, produk, seri",
+    [
+        ("Asus", "ROG Strix GL503VD", "ROG Strix"),
+        ("Asus", "Rog Strix", "ROG Strix"),
+        ("Asus", "ROG Zephyrus", "ROG Zephyrus"),
+        ("Asus", "ROG GL703VD-GC028T", "ROG GL"),
+        ("Asus", "Rog G701VIK-BA060T", "ROG G"),
+        ("Asus", "ZenBook UX430UN", "Asus Zenbook"),
+        ("Lenovo", "ThinkPad X1 Carbon", "Lenovo Thinkpad"),
+        ("HP", "250 G6", "HP 250"),
+        ("Dell", "XPS 13", "Dell Xps"),
+    ],
+)
+def test_seri_produk(company, produk, seri):
+    """Seri diambil dari nama produk; ROG dipisah per lini (Strix, Zephyrus, GL, G)."""
+    assert seri_produk(company, produk) == seri

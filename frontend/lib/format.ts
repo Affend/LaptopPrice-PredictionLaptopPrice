@@ -13,6 +13,11 @@ export function formatRupiahSingkat(n: number): string {
   return formatRupiah(n);
 }
 
+/** Angka rupiah ringkas untuk sumbu grafik: 7,9 jt */
+export function formatJuta(n: number, desimal = 1): string {
+  return `${formatAngka(n / 1e6, desimal)} jt`;
+}
+
 export function formatEuro(n: number, desimal = 0): string {
   return id({ style: "currency", currency: "EUR", maximumFractionDigits: desimal, minimumFractionDigits: desimal }).format(n);
 }

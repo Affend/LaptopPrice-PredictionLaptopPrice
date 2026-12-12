@@ -38,15 +38,15 @@ from ml.config import JUMLAH_FOLD, RANDOM_STATE, UKURAN_DATA_UJI
 # BAGIAN 1 — METRIK MANUAL
 # ===========================================================================
 # Notasi: y = nilai aktual, y_hat = nilai prediksi, n = jumlah data.
-# Semua metrik di bawah dihitung pada skala HARGA ASLI (euro), yaitu setelah
+# Semua metrik di bawah dihitung pada skala HARGA ASLI (Rupiah), yaitu setelah
 # prediksi ln(harga) dikembalikan dengan exp(). Dengan begitu angkanya bisa
-# dibaca langsung: "rata-rata meleset sekian euro".
+# dibaca langsung: "rata-rata meleset sekian rupiah".
 
 
 def mae(y: np.ndarray, y_hat: np.ndarray) -> float:
     """Mean Absolute Error = (1/n) * sum |y - y_hat|
 
-    Rata-rata besar kesalahan, dalam satuan yang sama dengan harga (euro).
+    Rata-rata besar kesalahan, dalam satuan yang sama dengan harga (Rupiah).
     Tidak terlalu terpengaruh oleh beberapa error yang sangat besar.
     """
     y, y_hat = np.asarray(y, float), np.asarray(y_hat, float)
@@ -65,7 +65,7 @@ def mse(y: np.ndarray, y_hat: np.ndarray) -> float:
 def rmse(y: np.ndarray, y_hat: np.ndarray) -> float:
     """Root Mean Squared Error = sqrt(MSE)
 
-    Satuannya euro seperti MAE, tetapi error besar diberi bobot lebih berat
+    Satuannya Rupiah seperti MAE, tetapi error besar diberi bobot lebih berat
     karena dikuadratkan dulu. RMSE >= MAE selalu; jika RMSE jauh lebih besar
     dari MAE berarti ada beberapa prediksi yang meleset sangat jauh.
     """
@@ -76,8 +76,8 @@ def mape(y: np.ndarray, y_hat: np.ndarray) -> float:
     """Mean Absolute Percentage Error = (100/n) * sum |(y - y_hat) / y|
 
     Rata-rata kesalahan dalam persen terhadap harga asli. Cocok untuk harga
-    karena salah 100 euro pada laptop 300 euro jauh lebih parah daripada
-    salah 100 euro pada laptop 3000 euro. Aman dipakai di sini karena tidak
+    karena salah Rp2 juta pada laptop Rp6 juta jauh lebih parah daripada
+    salah Rp2 juta pada laptop Rp60 juta. Aman dipakai di sini karena tidak
     ada harga bernilai 0.
 
     Catatan: sklearn mengembalikan MAPE dalam bentuk pecahan (0.15), di sini
@@ -161,7 +161,7 @@ def bagi_latih_uji(n: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 def evaluasi_prediksi(y_log_aktual: np.ndarray, y_log_prediksi: np.ndarray) -> dict[str, float]:
-    """Metrik pada skala harga asli (euro) + R² & RMSE pada skala log.
+    """Metrik pada skala harga asli (Rupiah) + R² & RMSE pada skala log.
 
     Model dilatih pada ln(harga), jadi prediksi dikembalikan dulu dengan
     exp() sebelum dibandingkan dengan harga aktual. R² log dicatat karena
@@ -322,7 +322,7 @@ def data_residual(y_log_aktual: np.ndarray, y_log_prediksi: np.ndarray, info_bar
     - residual_log: pada skala ln(harga). Inilah residual yang diasumsikan
       normal & variansinya konstan oleh regresi linear, jadi diagnostik
       (histogram, Q-Q plot, uji normalitas) memakai residual ini.
-    - residual_euro: selisih dalam euro, supaya mudah dibaca.
+    - residual_rp: selisih dalam Rupiah, supaya mudah dibaca.
     Residual positif = model menebak terlalu murah; negatif = terlalu mahal.
     """
     aktual = np.exp(y_log_aktual)
@@ -331,9 +331,9 @@ def data_residual(y_log_aktual: np.ndarray, y_log_prediksi: np.ndarray, info_bar
 
     titik = [
         {
-            "aktual_euro": float(a),
-            "prediksi_euro": float(p),
-            "residual_euro": float(a - p),
+            "aktual_rp": float(a),
+            "prediksi_rp": float(p),
+            "residual_rp": float(a - p),
             "residual_log": float(r),
             "company": str(c),
             "product": str(prod),
@@ -375,7 +375,10 @@ def data_residual(y_log_aktual: np.ndarray, y_log_prediksi: np.ndarray, info_bar
         "shapiro_p": float(uji_normal.pvalue),
         # Korelasi |residual| dengan prediksi: mendekati 0 berarti besar
         # error tidak bergantung pada besar harga (homoskedastis).
-        "korelasi_abs_residual_vs_prediksi": float(np.corrcoef(np.abs(res_log), y_log_prediksi)[0, 1]),
+        # baseline memprediksi angka konstan -> korelasi tidak terdefinisi (None)
+        "korelasi_abs_residual_vs_prediksi": (
+            float(np.corrcoef(np.abs(res_log), y_log_prediksi)[0, 1]) if np.std(y_log_prediksi) > 0 else None
+        ),
     }
     return {"titik": titik, "histogram": histogram, "statistik": statistik}
 
@@ -435,7 +438,7 @@ def error_per_grup(info_baris: pd.DataFrame, y_log_aktual, y_log_prediksi, kolom
 
 
 def error_terbesar(info_baris: pd.DataFrame, y_log_aktual, y_log_prediksi, n: int = 10) -> list[dict]:
-    """Daftar n prediksi dengan error absolut (euro) terbesar."""
+    """Daftar n prediksi dengan error absolut (Rupiah) terbesar."""
     aktual = np.exp(y_log_aktual)
     prediksi = np.exp(y_log_prediksi)
     error = np.abs(aktual - prediksi)
@@ -447,9 +450,9 @@ def error_terbesar(info_baris: pd.DataFrame, y_log_aktual, y_log_prediksi, n: in
         baris.update(
             {
                 "peringkat": peringkat,
-                "aktual_euro": float(aktual[i]),
-                "prediksi_euro": float(prediksi[i]),
-                "error_euro": float(error[i]),
+                "aktual_rp": float(aktual[i]),
+                "prediksi_rp": float(prediksi[i]),
+                "error_rp": float(error[i]),
                 "error_persen": float(error[i] / aktual[i] * 100),
                 "arah": "terlalu murah" if prediksi[i] < aktual[i] else "terlalu mahal",
             }

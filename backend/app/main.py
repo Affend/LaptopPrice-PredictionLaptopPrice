@@ -52,6 +52,8 @@ def buat_app(pembuat_session: sessionmaker[Session] | None = None, path_dataset:
             "eda": layanan_dataset.eda(data),
             "options": layanan_dataset.opsi_form(data),
             "laptop": layanan_dataset.daftar_laptop(data),
+            # semua nama seri di dataset (termasuk yang langka) untuk validasi input
+            "seri_semua": set(data.fitur["Seri"].astype(str)),
         }
         state.penyesuaian = info_penyesuaian_harga(pengaturan)
 

@@ -108,5 +108,5 @@ def test_ridge_manual_sama_dengan_sklearn(data_sintetis, alpha):
 def test_baseline_menebak_rata_rata_harga():
     harga = np.array([500.0, 1000.0, 1500.0])
     model = BaselineRataRata().fit(np.zeros((3, 2)), np.log(harga))
-    prediksi_euro = np.exp(model.predict(np.zeros((5, 2))))
-    np.testing.assert_allclose(prediksi_euro, 1000.0)
+    prediksi_rp = np.exp(model.predict(np.zeros((5, 2))))
+    np.testing.assert_allclose(prediksi_rp, 1000.0)

@@ -13,7 +13,7 @@ from app.main import buat_app
 from db import repository
 from ml.config import Z_95
 from ml.preprocessing import bersihkan_data, ekstrak_fitur, muat_dataset
-from ml.config import ambil_pengaturan
+from ml.config import ambil_pengaturan, info_penyesuaian_harga
 
 INPUT_CONTOH = {
     "company": "Dell", "type_name": "Notebook", "inches": 15.6, "ram_gb": 8, "berat_kg": 2.04,
@@ -96,7 +96,7 @@ def test_cari_laptop(klien):
     # tanpa kata kunci: contoh laptop dari data UJI, terurut dari murah ke mahal
     contoh = c.get("/api/dataset/laptop").json()["data"]
     assert len(contoh) == 12 and all(d["set"] == "uji" for d in contoh)
-    harga = [d["harga_euro"] for d in contoh]
+    harga = [d["harga_rp"] for d in contoh]
     assert harga == sorted(harga)
     assert c.get("/api/dataset/laptop", params={"q": "tidakadalaptopini"}).json()["total_cocok"] == 0
 
@@ -110,8 +110,8 @@ def test_pembagian_latih_uji_sama_dengan_training(hasil_training):
     daftar = daftar_laptop(muat_data_dataset(ambil_pengaturan().path_dataset))
     uji = [d for d in daftar if d["set"] == "uji"]
     assert len(uji) == hasil["dataset"]["jumlah_uji"] == 255
-    harga_uji_training = sorted(t["aktual_euro"] for t in hasil["model"]["ols_normal_equation"]["residual"]["titik"])
-    assert sorted(d["harga_euro"] for d in uji) == pytest.approx(harga_uji_training)
+    harga_uji_training = sorted(t["aktual_rp"] for t in hasil["model"]["ols_normal_equation"]["residual"]["titik"])
+    assert sorted(d["harga_rp"] for d in uji) == pytest.approx(harga_uji_training)
 
 
 def test_prediksi_laptop_dari_dataset_sama_dengan_model(klien):
@@ -120,8 +120,8 @@ def test_prediksi_laptop_dari_dataset_sama_dengan_model(klien):
     laptop = c.get("/api/dataset/laptop", params={"q": "lenovo legion"}).json()["data"][0]
     d = c.post("/api/predict", json=laptop["input"]).json()
     df, _ = bersihkan_data(muat_dataset(ambil_pengaturan().path_dataset))
-    langsung = model_terlatih["ols_normal_equation"].predict_euro(ekstrak_fitur(df).iloc[[laptop["id"]]])[0]
-    assert d["harga_dataset_eur"] == pytest.approx(langsung, rel=1e-12)
+    langsung = model_terlatih["ols_normal_equation"].predict_harga(ekstrak_fitur(df).iloc[[laptop["id"]]])[0]
+    assert d["harga_idr"] == pytest.approx(langsung, rel=1e-12)
     riwayat = c.get("/api/predictions/history").json()["data"][0]
     assert riwayat["input"]["cpu_model"] == laptop["input"]["cpu_model"]
 
@@ -132,13 +132,15 @@ def test_predict_berhasil_dan_tersimpan(klien):
     r = c.post("/api/predict", json=INPUT_CONTOH)
     assert r.status_code == 200
     d = r.json()
-    eur = d["harga_dataset_eur"]
-    bawah, atas = d["rentang_dataset_eur"]
-    assert bawah < eur < atas
+    idr = d["harga_idr"]
+    bawah, atas = d["rentang_idr"]
+    assert bawah < idr < atas
     faktor = d["penyesuaian_harga"]["faktor_inflasi"]
     kurs = d["penyesuaian_harga"]["kurs_eur_idr"]
-    assert d["harga_sekarang_eur"] == pytest.approx(eur * faktor)
-    assert d["harga_idr"] == pytest.approx(eur * faktor * kurs)
+    # padanan euro hanya hasil bagi dari harga Rupiah
+    assert d["harga_sekarang_eur"] == pytest.approx(idr / kurs)
+    eur = d["harga_dataset_eur"]
+    assert eur == pytest.approx(idr / (kurs * faktor))
     # rentang = exp(ln_prediksi ± 1,96 * RMSE_log)
     s = d["rentang"]["rmse_log_cv"]
     assert bawah == pytest.approx(np.exp(d["prediksi_log"] - Z_95 * s))
@@ -164,11 +166,11 @@ def test_predict_sama_dengan_model_untuk_baris_dataset(klien):
         "ram_gb": baris["Ram"], "berat_kg": baris["Weight"], "cpu_kategori": baris["CPU_Kategori"],
         "cpu_ghz": baris["CPU_GHz"], "lebar_px": int(baris["Lebar_px"]), "tinggi_px": int(baris["Tinggi_px"]),
         "touchscreen": bool(baris["Touchscreen"]), "ips": bool(baris["IPS"]), "ssd_gb": baris["SSD_GB"],
-        "hdd_gb": baris["HDD_GB"], "flash_gb": baris["Flash_GB"], "gpu_merek": baris["GPU_Merek"], "os": baris["OS"],
+        "hdd_gb": baris["HDD_GB"], "flash_gb": baris["Flash_GB"], "gpu_merek": baris["GPU_Merek"], "os": baris["OS"], "seri": baris["Seri"],
     }
     d = c.post("/api/predict", json=input_).json()
-    langsung = model_terlatih["ols_normal_equation"].predict_euro(F.iloc[[0]])[0]
-    assert d["harga_dataset_eur"] == pytest.approx(langsung, rel=1e-12)
+    langsung = model_terlatih["ols_normal_equation"].predict_harga(F.iloc[[0]])[0]
+    assert d["harga_idr"] == pytest.approx(langsung, rel=1e-12)
 
 
 def test_predict_peringatan_ekstrapolasi_dan_kategori_langka(klien):
@@ -234,3 +236,29 @@ def test_cors_mengizinkan_frontend(klien):
     c, _ = klien
     r = c.get("/api/health", headers={"Origin": "http://localhost:3000"})
     assert r.headers.get("access-control-allow-origin") == "http://localhost:3000"
+
+
+# --------------------------- Simulasi harga ke depan ----------------------
+def test_proyeksi_mengikuti_rumus_majemuk(klien):
+    c, _ = klien
+    body = {"harga_rp": 10_000_000, "rentang_rp": [7_000_000, 15_000_000], "bulan": 12,
+            "inflasi_tahunan_persen": 3.0, "perubahan_kurs_tahunan_persen": 2.0}
+    d = c.post("/api/proyeksi", json=body).json()
+    assert len(d["titik"]) == 13 and d["titik"][0]["harga_rp"] == pytest.approx(10_000_000)
+    assert d["titik"][12]["harga_rp"] == pytest.approx(10_000_000 * 1.03 * 1.02)
+    assert d["titik"][6]["faktor"] == pytest.approx((1.03 * 1.02) ** 0.5)
+    assert d["titik"][12]["atas_rp"] == pytest.approx(15_000_000 * 1.03 * 1.02)
+    assert d["perubahan_total_persen"] == pytest.approx((1.03 * 1.02 - 1) * 100)
+    assert "bukan prediksi model" in d["jenis"]
+
+
+def test_proyeksi_menolak_rentang_tidak_mengapit(klien):
+    c, _ = klien
+    body = {"harga_rp": 10_000_000, "rentang_rp": [11_000_000, 15_000_000], "inflasi_tahunan_persen": 3.0}
+    assert c.post("/api/proyeksi", json=body).status_code == 422
+
+
+def test_inflasi_tahunan_rata_rata_dari_data_hicp():
+    info = info_penyesuaian_harga()
+    tahunan = info["inflasi_tahunan_rata_rata_persen"] / 100
+    assert (1 + tahunan) ** info["rentang_tahun_inflasi"] == pytest.approx(info["faktor_inflasi"])

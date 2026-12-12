@@ -10,7 +10,7 @@ import { useState, type ReactNode } from "react";
 import { GrafikBatangH, GrafikBatangKelompok, GrafikGaris, GrafikHistogram, GrafikSebar } from "@/components/grafik";
 import { JudulHalaman, Kartu, KotakInfo, Lencana, StatTile, StatusApi } from "@/components/ui";
 import { useApi } from "@/lib/api";
-import { formatAngka, formatEuro, formatIlmiah, formatPersen, formatTanggal } from "@/lib/format";
+import { formatAngka, formatIlmiah, formatJuta, formatPersen, formatRupiah, formatRupiahSingkat, formatTanggal } from "@/lib/format";
 import type { DaftarModel, Evaluasi, RingkasModel } from "@/lib/tipe";
 import { labelFitur, labelModel } from "@/lib/label";
 import { SERI } from "@/lib/warna";
@@ -67,14 +67,14 @@ function Ringkasan({ e, baseline }: { e: Evaluasi; baseline?: RingkasModel }) {
       }
     >
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
-        <StatTile label="MAE" nilai={formatEuro(uji.mae)} catatan={banding(uji.mae, b?.mae, (v) => formatEuro(v))} />
-        <StatTile label="RMSE" nilai={formatEuro(uji.rmse)} catatan={banding(uji.rmse, b?.rmse, (v) => formatEuro(v))} />
+        <StatTile label="MAE" nilai={formatRupiahSingkat(uji.mae)} catatan={banding(uji.mae, b?.mae, (v) => formatRupiahSingkat(v))} />
+        <StatTile label="RMSE" nilai={formatRupiahSingkat(uji.rmse)} catatan={banding(uji.rmse, b?.rmse, (v) => formatRupiahSingkat(v))} />
         <StatTile label="MAPE" nilai={formatPersen(uji.mape)} catatan={banding(uji.mape, b?.mape, (v) => formatPersen(v))} />
-        <StatTile label="R² (skala euro)" nilai={formatAngka(uji.r2, 3)} catatan={b ? `baseline ${formatAngka(b.r2, 3)}` : undefined} />
+        <StatTile label="R² (skala harga)" nilai={formatAngka(uji.r2, 3)} catatan={b ? `baseline ${formatAngka(b.r2, 3)}` : undefined} />
         <StatTile label="R² (skala log)" nilai={formatAngka(uji.r2_log, 3)} catatan="besaran yang dioptimalkan regresi" />
       </div>
       <p className="mt-4 text-sm text-tinta-2">
-        Artinya: rata-rata prediksi meleset <Angka>{formatEuro(uji.mae)}</Angka> atau <Angka>{formatPersen(uji.mape)}</Angka> dari
+        Artinya: rata-rata prediksi meleset <Angka>{formatRupiahSingkat(uji.mae)}</Angka> atau <Angka>{formatPersen(uji.mape)}</Angka> dari
         harga sebenarnya. Model menjelaskan <Angka>{formatPersen(uji.r2_log * 100, 1)}</Angka> variasi ln(harga). RMSE jauh di
         atas MAE menandakan ada sebagian kecil laptop yang meleset sangat jauh (lihat 10 error terbesar).
       </p>
@@ -99,11 +99,11 @@ function Perbandingan({ e, idTerpilih }: { e: Evaluasi; idTerpilih: number }) {
             <tr>
               <th>Model</th>
               <th>Implementasi</th>
-              <th className="kanan">RMSE CV (€)</th>
+              <th className="kanan">RMSE CV (Rp)</th>
               <th className="kanan">MAPE CV</th>
               <th className="kanan">R² CV</th>
-              <th className="kanan">RMSE uji (€)</th>
-              <th className="kanan">MAE uji (€)</th>
+              <th className="kanan">RMSE uji (Rp)</th>
+              <th className="kanan">MAE uji (Rp)</th>
               <th className="kanan">MAPE uji</th>
               <th className="kanan">R² log uji</th>
               <th className="kanan">RMSE vs baseline</th>
@@ -143,7 +143,8 @@ function Perbandingan({ e, idTerpilih }: { e: Evaluasi; idTerpilih: number }) {
             uji: m.metrik_uji.rmse,
           }))}
           kunciLabel="model"
-          labelY="RMSE (euro)"
+          labelY="RMSE (Rp)"
+          formatNilai={(v) => formatJuta(v, 2)}
           seri={[
             { key: "cv", label: "RMSE 5-Fold CV (data latih)", warna: SERI[0] },
             { key: "uji", label: "RMSE data uji", warna: SERI[1] },
@@ -168,11 +169,11 @@ function Pemilihan({ e }: { e: Evaluasi }) {
     >
       <ol className="list-decimal space-y-1 pl-5 text-sm text-tinta-2">
         <li>
-          RMSE CV terkecil: <Angka>{label(p.model_rmse_terkecil)}</Angka> = <Angka>{formatEuro(p.rmse_terkecil, 2)}</Angka>.
+          RMSE CV terkecil: <Angka>{label(p.model_rmse_terkecil)}</Angka> = <Angka>{formatRupiah(p.rmse_terkecil)}</Angka>.
         </li>
         <li>
-          Standard error = std antar-fold ÷ √5 = <Angka>{formatEuro(p.standard_error, 2)}</Angka>, sehingga batas 1-SE ={" "}
-          <Angka>{formatEuro(p.batas_1se, 2)}</Angka>.
+          Standard error = std antar-fold ÷ √5 = <Angka>{formatRupiah(p.standard_error)}</Angka>, sehingga batas 1-SE ={" "}
+          <Angka>{formatRupiah(p.batas_1se)}</Angka>.
         </li>
         <li>Model dengan RMSE CV di bawah batas dianggap setara secara statistik. Dari yang setara, dipilih yang paling sederhana.</li>
         <li>
@@ -184,7 +185,7 @@ function Pemilihan({ e }: { e: Evaluasi }) {
           <thead>
             <tr>
               <th>Model</th>
-              <th className="kanan">RMSE CV (€)</th>
+              <th className="kanan">RMSE CV (Rp)</th>
               <th className="kanan">Kompleksitas</th>
               <th>Dalam batas 1-SE?</th>
             </tr>
@@ -224,9 +225,9 @@ function CrossValidation({ e }: { e: Evaluasi }) {
           <thead>
             <tr>
               <th>Fold</th>
-              <th className="kanan">RMSE latih (€)</th>
-              <th className="kanan">RMSE validasi (€)</th>
-              <th className="kanan">MAE (€)</th>
+              <th className="kanan">RMSE latih (Rp)</th>
+              <th className="kanan">RMSE validasi (Rp)</th>
+              <th className="kanan">MAE (Rp)</th>
               <th className="kanan">MAPE</th>
               <th className="kanan">R²</th>
               <th className="kanan">R² log</th>
@@ -267,12 +268,12 @@ function CrossValidation({ e }: { e: Evaluasi }) {
         </table>
       </div>
       <p className="mt-3 text-sm text-tinta-2">
-        Selisih RMSE validasi dan latih rata-rata <Angka>{formatEuro(celah)}</Angka> (
+        Selisih RMSE validasi dan latih rata-rata <Angka>{formatRupiahSingkat(celah)}</Angka> (
         {formatPersen((celah / r.rmse_latih.rata_rata) * 100, 0)} dari RMSE latih).{" "}
         {celah / r.rmse_latih.rata_rata < 0.2
           ? "Selisih kecil: tidak ada tanda overfitting yang berarti."
           : "Selisih cukup besar: model mulai menghafal data latih (overfitting)."}{" "}
-        Standar deviasi antar-fold ({formatEuro(r.rmse.std)}) menunjukkan seberapa besar skor bisa berubah hanya karena
+        Standar deviasi antar-fold ({formatRupiahSingkat(r.rmse.std)}) menunjukkan seberapa besar skor bisa berubah hanya karena
         pembagian data yang berbeda.
       </p>
     </Kartu>
@@ -293,23 +294,26 @@ function PrediksiAktual({ e }: { e: Evaluasi }) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <GrafikSebar
           titik={titik.map((t) => ({
-            x: t.aktual_euro,
-            y: t.prediksi_euro,
+            x: t.aktual_rp,
+            y: t.prediksi_rp,
             judul: `${t.company} ${t.product}`,
-            info: [["Tipe", t.typename], ["Selisih", formatEuro(t.residual_euro)]],
+            info: [["Tipe", t.typename], ["Selisih", formatRupiahSingkat(t.residual_rp)]],
           }))}
-          labelX="Harga aktual (€)"
-          labelY="Harga prediksi (€)"
+          labelX="Harga aktual (Rp)"
+          labelY="Harga prediksi (Rp)"
+          formatX={(v) => formatJuta(v, 0)}
+          formatY={(v) => formatJuta(v, 0)}
           garis="identitas"
         />
         <GrafikSebar
           titik={titik.map((t) => ({
-            x: t.prediksi_euro,
+            x: t.prediksi_rp,
             y: t.residual_log,
             judul: `${t.company} ${t.product}`,
-            info: [["Aktual", formatEuro(t.aktual_euro)]],
+            info: [["Aktual", formatRupiahSingkat(t.aktual_rp)]],
           }))}
-          labelX="Harga prediksi (€, skala log)"
+          labelX="Harga prediksi (Rp, skala log)"
+          formatX={(v) => formatJuta(v, 0)}
           labelY="Residual ln(harga)"
           formatY={(v) => formatAngka(v, 1)}
           garis="nol"
@@ -372,9 +376,13 @@ function Normalitas({ e }: { e: Evaluasi }) {
             </tr>
             <tr>
               <td>Korelasi |residual| dengan prediksi</td>
-              <td className="kanan">{formatAngka(s.korelasi_abs_residual_vs_prediksi, 3)}</td>
+              <td className="kanan">
+                {s.korelasi_abs_residual_vs_prediksi === null ? "–" : formatAngka(s.korelasi_abs_residual_vs_prediksi, 3)}
+              </td>
               <td>
-                {Math.abs(s.korelasi_abs_residual_vs_prediksi) < 0.2
+                {s.korelasi_abs_residual_vs_prediksi === null
+                  ? "tidak terdefinisi: prediksi model ini konstan"
+                  : Math.abs(s.korelasi_abs_residual_vs_prediksi) < 0.2
                   ? "lemah: besar error tidak bergantung pada harga (homoskedastis)"
                   : "error membesar seiring harga (heteroskedastis)"}
               </td>
@@ -416,7 +424,7 @@ function Interval({ e }: { e: Evaluasi }) {
         {Math.abs(i.cakupan_uji_persen - i.target_cakupan_persen) <= 3
           ? "Cakupan sesuai target, jadi rentang ini terkalibrasi dengan baik."
           : "Cakupan menyimpang dari target, jadi rentang perlu ditafsirkan hati-hati."}{" "}
-        Rentangnya lebar dan tidak simetris dalam euro karena model bekerja pada skala log. Ini gambaran jujur ketidakpastian
+        Rentangnya lebar dan tidak simetris dalam rupiah karena model bekerja pada skala log. Ini gambaran jujur ketidakpastian
         model yang hanya melihat spesifikasi.
       </p>
     </Kartu>
@@ -445,14 +453,14 @@ function KurvaBelajar({ e }: { e: Evaluasi }) {
           { key: "validasi", label: "RMSE validasi", warna: SERI[1], titik: true },
         ]}
         labelX="Jumlah data latih"
-        labelY="RMSE (euro)"
-        formatY={(v) => formatAngka(v, 0)}
+        labelY="RMSE (Rp)"
+        formatY={(v) => formatJuta(v, 1)}
       />
       <p className="mt-3 text-sm text-tinta-2">
-        Dengan {formatAngka(akhir.jumlah_data_latih, 0)} data, RMSE latih <Angka>{formatEuro(akhir.rmse_latih)}</Angka> dan
-        validasi <Angka>{formatEuro(akhir.rmse_validasi)}</Angka>. Dari {formatAngka(sebelum.jumlah_data_latih, 0)} ke{" "}
+        Dengan {formatAngka(akhir.jumlah_data_latih, 0)} data, RMSE latih <Angka>{formatRupiahSingkat(akhir.rmse_latih)}</Angka> dan
+        validasi <Angka>{formatRupiahSingkat(akhir.rmse_validasi)}</Angka>. Dari {formatAngka(sebelum.jumlah_data_latih, 0)} ke{" "}
         {formatAngka(akhir.jumlah_data_latih, 0)} data, RMSE validasi berubah{" "}
-        <Angka>{formatEuro(akhir.rmse_validasi - sebelum.rmse_validasi)}</Angka>.{" "}
+        <Angka>{formatRupiahSingkat(akhir.rmse_validasi - sebelum.rmse_validasi)}</Angka>.{" "}
         {akhir.rmse_validasi - sebelum.rmse_validasi < -5
           ? "Kurva validasi masih turun, jadi menambah data kemungkinan masih membantu."
           : "Kurva validasi sudah mendatar, jadi menambah data sejenis tidak banyak membantu. Perbaikan berikutnya perlu fitur yang lebih informatif."}
@@ -484,7 +492,11 @@ function GradientDescent({ gd }: { gd?: Evaluasi }) {
     >
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Learning rate dipakai" nilai={formatAngka(h.learning_rate, 2)} catatan={`batas stabil 2/λmaks = ${formatAngka(h.learning_rate_maks_stabil, 3)}`} />
-        <StatTile label="Iterasi sampai konvergen" nilai={formatAngka(h.n_iterasi_dijalankan, 0)} catatan={`maksimum ${formatAngka(h.n_iterasi_maks, 0)}`} />
+        <StatTile
+          label={h.n_iterasi_dijalankan < h.n_iterasi_maks ? "Iterasi sampai konvergen" : "Iterasi dijalankan (batas maks)"}
+          nilai={formatAngka(h.n_iterasi_dijalankan, 0)}
+          catatan={`maksimum ${formatAngka(h.n_iterasi_maks, 0)} · λmin = ${formatIlmiah(h.eigen_hessian_min)}`}
+        />
         <StatTile label="MSE akhir GD" nilai={formatAngka(h.loss_akhir, 6)} catatan={`awal ${formatAngka(h.loss_awal, 2)}`} />
         <StatTile label="MSE Normal Equation" nilai={formatAngka(h.loss_normal_equation, 6)} catatan={`selisih ${formatIlmiah(h.loss_akhir - h.loss_normal_equation)}`} />
       </div>
@@ -592,8 +604,11 @@ function Verifikasi({ e }: { e: Evaluasi }) {
           </table>
           </div>
           <p className="mt-2 text-xs text-tinta-2">
-            Selisih sekitar 10⁻¹³ hanyalah pembulatan floating point, artinya identik. Gradient Descent berselisih sekitar 10⁻⁵
-            karena berhenti setelah jumlah iterasi tertentu (pendekatan iteratif), bukan solusi eksak.
+            Selisih sekitar 10⁻¹² ke bawah hanyalah pembulatan floating point, artinya identik. Gradient Descent berselisih lebih
+            besar karena berhenti setelah jumlah iterasi tertentu (pendekatan iteratif, bukan solusi eksak). Fitur seri produk
+            yang jarang muncul membuat beberapa arah bobot sangat “landai” (nilai eigen Hessian terkecil sangat kecil, lihat
+            bagian Gradient Descent), sehingga GD bergerak sangat lambat di arah itu walaupun loss-nya sudah hampir sama dengan
+            Normal Equation.
           </p>
         </div>
       </div>
@@ -624,8 +639,8 @@ function ErrorGrup({ e }: { e: Evaluasi }) {
               nilai: g.mape,
               info: [
                 ["Jumlah data uji", g.n],
-                ["MAE", formatEuro(g.mae)],
-                ["Bias rata-rata", formatEuro(g.bias_rata_rata)],
+                ["MAE", formatRupiahSingkat(g.mae)],
+                ["Bias rata-rata", formatRupiahSingkat(g.bias_rata_rata)],
               ],
             }))}
           />
@@ -649,10 +664,10 @@ function ErrorGrup({ e }: { e: Evaluasi }) {
                 <tr key={g.grup}>
                   <td>{g.grup}</td>
                   <td className="kanan">{g.n}</td>
-                  <td className="kanan">{formatEuro(g.rata_rata_aktual)}</td>
-                  <td className="kanan">{formatEuro(g.mae)}</td>
+                  <td className="kanan">{formatRupiahSingkat(g.rata_rata_aktual)}</td>
+                  <td className="kanan">{formatRupiahSingkat(g.mae)}</td>
                   <td className="kanan">{formatPersen(g.mape)}</td>
-                  <td className="kanan">{formatEuro(g.bias_rata_rata)}</td>
+                  <td className="kanan">{formatRupiahSingkat(g.bias_rata_rata)}</td>
                 </tr>
               ))}
             </tbody>
@@ -700,10 +715,10 @@ function TopError({ e }: { e: Evaluasi }) {
                 <td className="text-xs text-tinta-2">
                   {x.cpu_type} · RAM {x.ram} GB · {x.memory} · {x.gpu_type}
                 </td>
-                <td className="kanan">{formatEuro(x.aktual_euro)}</td>
-                <td className="kanan">{formatEuro(x.prediksi_euro)}</td>
+                <td className="kanan">{formatRupiahSingkat(x.aktual_rp)}</td>
+                <td className="kanan">{formatRupiahSingkat(x.prediksi_rp)}</td>
                 <td className="kanan">
-                  {formatEuro(x.error_euro)}
+                  {formatRupiahSingkat(x.error_rp)}
                   <div className="text-xs text-redup">{formatPersen(x.error_persen, 0)}</div>
                 </td>
                 <td>{x.arah}</td>
@@ -903,8 +918,10 @@ function Multikolinearitas({ e }: { e: Evaluasi }) {
         <div>
           <h3 className="text-sm font-semibold">Pemilihan α Ridge dengan 5-Fold CV</h3>
           <p className="mb-2 text-xs text-tinta-2">
-            α terpilih = {formatAngka(a.alpha_terbaik, 3)}. Kurva datar untuk α kecil, artinya setelah fitur kolinear dibuang, Ridge
-            hanya sedikit memperbaiki model.
+            α terpilih = {formatAngka(a.alpha_terbaik, 3)}
+            {a.alpha_terbaik === Math.min(...a.kandidat.map((k) => k.alpha))
+              ? ", yaitu α terkecil yang dicoba: makin besar α, RMSE CV makin buruk. Penalti Ridge menyusutkan bobot seri produk yang jarang muncul, padahal bobot itu membawa informasi harga, sehingga regularisasi tidak membantu model ini."
+              : ". Kurva di sekitar α terpilih menunjukkan seberapa besar regularisasi membantu dibanding OLS (α kecil)."}
           </p>
           <GrafikGaris
             data={a.kandidat.map((k) => ({ alpha: k.alpha, rmse: k.rmse_cv }))}
@@ -912,9 +929,9 @@ function Multikolinearitas({ e }: { e: Evaluasi }) {
             logX
             seri={[{ key: "rmse", label: "RMSE CV", warna: SERI[0], titik: true }]}
             labelX="α (skala log)"
-            labelY="RMSE CV (euro)"
+            labelY="RMSE CV (Rp)"
             formatX={(v) => formatAngka(v, v < 1 ? 3 : 0)}
-            formatY={(v) => formatAngka(v, 0)}
+            formatY={(v) => formatJuta(v, 3)}
             garisAcuan={[{ x: a.alpha_terbaik, label: "terpilih" }]}
           />
         </div>

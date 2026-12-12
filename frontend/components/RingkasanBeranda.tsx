@@ -42,7 +42,7 @@ export default function RingkasanBeranda() {
       <StatTile
         label="R² data uji (skala log)"
         nilai={aktif ? formatAngka(aktif.metrik_uji.r2_log, 3) : "-"}
-        catatan={aktif ? `R² skala euro: ${formatAngka(aktif.metrik_uji.r2, 3)}` : undefined}
+        catatan={aktif ? `R² skala harga: ${formatAngka(aktif.metrik_uji.r2, 3)}` : undefined}
       />
     </div>
   );

@@ -2,7 +2,7 @@
 
 Tugas Besar mata kuliah Kecerdasan Buatan: pengenalan pola berbasis pembelajaran mesin dengan metode **regresi**.
 
-Sistem ini memprediksi harga laptop dari spesifikasinya (merek, tipe, CPU, RAM, penyimpanan, layar, GPU, OS, berat). Model utamanya adalah **regresi linear berganda yang diimplementasikan manual dengan NumPy** (Normal Equation dan Gradient Descent). Model ini dibandingkan dengan scikit-learn, Ridge, regresi polinomial, dan baseline, lalu divalidasi secara menyeluruh.
+Sistem ini memprediksi harga laptop **dalam Rupiah** dari spesifikasinya (merek, seri produk seperti ROG Strix / ThinkPad, tipe, CPU, RAM, penyimpanan, layar, GPU, OS, berat). Model utamanya adalah **regresi linear berganda yang diimplementasikan manual dengan NumPy** (Normal Equation dan Gradient Descent). Model ini dibandingkan dengan scikit-learn, Ridge, regresi polinomial, dan baseline, lalu divalidasi secara menyeluruh.
 
 | Bagian | Teknologi |
 |---|---|
@@ -16,15 +16,19 @@ Penjelasan lengkap setiap file, alur data, dan daftar pertanyaan dosen ada di **
 
 ---
 
-## Ringkasan hasil (training versi 1, 26 November 2026)
+## Ringkasan hasil (target Rupiah + fitur seri produk, 13 Desember 2026)
 
 Model aktif: **Regresi Linear Berganda, Normal Equation (manual)**, dipilih dengan aturan 1-SE dari 5-Fold Cross Validation.
 
-| | MAE | RMSE | MAPE | R² (euro) | R² (log) |
+| | MAE | RMSE | MAPE | R² (skala harga) | R² (log) |
 |---|---|---|---|---|---|
-| 5-Fold CV (data latih, rata-rata ± std) | €236,4 | €359,8 ± 57,1 | 20,58% ± 1,11 | 0,718 | 0,820 |
-| Data uji (255 laptop) | €244,7 | €433,4 | 19,89% | 0,688 | 0,831 |
-| Baseline rata-rata (data uji) | €537,6 | €777,0 | 67,96% | −0,002 | −0,064 |
+| 5-Fold CV (data latih, rata-rata ± std) | Rp4,98 juta | Rp7,93 juta ± 1,39 | 16,47% ± 1,02 | 0,798 | 0,877 |
+| Data uji (255 laptop) | Rp5,08 juta | Rp9,94 juta | 15,03% | 0,759 | 0,892 |
+| Baseline rata-rata (data uji) | Rp14,00 juta | Rp20,24 juta | 67,96% | −0,002 | −0,064 |
+
+Rentang perkiraan ~95% (exp(ŷ ± 1,96·RMSE_log)) mencakup 95,7% harga data uji.
+
+Perubahan dibanding versi sebelumnya (target euro, tanpa seri): MAPE uji turun dari 19,89% ke 15,03% dan R² log naik dari 0,831 ke 0,892. Kenaikan ini berasal dari **fitur seri produk**. Konversi ke Rupiah sendiri tidak mengubah MAPE dan R², karena semua harga dikali bilangan yang sama dan model memakai ln(harga).
 
 Angka di atas diambil dari `backend/outputs/hasil_evaluasi.json`. Angka terkini selalu bisa dilihat di halaman **Validasi & Evaluasi** pada website, yang membacanya dari database.
 
@@ -39,10 +43,16 @@ LaptopPrice-PredictionLaptopPrice/
 ├── README.md / PENJELASAN.md
 ├── backend/
 │   ├── data/
-│   │   ├── laptop_price.csv          # dataset Kaggle
-│   │   └── penyesuaian_harga.json    # data inflasi (HICP) & kurs beserta sumbernya
+│   │   ├── laptop_price.csv          # dataset Kaggle asli (harga euro)
+│   │   ├── laptop_price_idr.csv      # dataset + kolom Price (IDR) -> dipakai model
+│   │   ├── penyesuaian_harga.json    # data inflasi (HICP) & kurs beserta sumbernya
+│   │   ├── template_data_baru.csv    # header untuk data laptop terbaru (diisi kelompok)
+│   │   └── PANDUAN_DATA_BARU.md      # cara mengisi & menguji data laptop terbaru
 │   ├── ml/                   # pipeline ML
 │   │   ├── config.py         # pengaturan & konstanta eksperimen
+│   │   ├── konversi_rupiah.py # membuat laptop_price_idr.csv (euro -> Rupiah)
+│   │   ├── validasi_data_baru.py # menguji model dengan data laptop terbaru
+│   │   ├── snapshot.py       # snapshot database + model untuk deploy Vercel
 │   │   ├── preprocessing.py  # parsing, feature engineering, Preprocessor
 │   │   ├── model.py          # Normal Equation, Gradient Descent, Ridge, baseline (manual)
 │   │   ├── evaluation.py     # metrik manual, CV, residual, VIF, dll.
@@ -252,11 +262,13 @@ cd backend
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Terdapat 80 tes:
+Terdapat 98 tes:
 - [test_metrics_and_models.py](backend/tests/test_metrics_and_models.py): metrik manual = `sklearn.metrics`, Normal Equation / Ridge manual = scikit-learn, Gradient Descent konvergen.
 - [test_preprocessing.py](backend/tests/test_preprocessing.py): parsing setiap format kolom, tidak ada data leakage, fitur dari form = fitur dari CSV.
-- [test_database.py](backend/tests/test_database.py): migrasi, versi model, hanya satu model aktif, JSON aman untuk PostgreSQL.
-- [test_api.py](backend/tests/test_api.py): semua endpoint, terutama `/api/predict` (valid, input salah, ekstrapolasi, tanpa model).
+- [test_database.py](backend/tests/test_database.py): migrasi, versi model, hanya satu model aktif, JSON aman untuk PostgreSQL, model berformat lama ditolak.
+- [test_api.py](backend/tests/test_api.py): semua endpoint, terutama `/api/predict` (valid, input salah, ekstrapolasi, tanpa model) dan `/api/proyeksi` (rumus majemuk).
+- [test_data_baru.py](backend/tests/test_data_baru.py): pemeriksaan baris data laptop baru dan pengujian model terhadapnya.
+- [test_config.py](backend/tests/test_config.py): normalisasi `DATABASE_URL`, CORS, dan salinan snapshot di Vercel.
 
 Tes memakai database SQLite sementara, sehingga database asli tidak tersentuh. Di Docker: `docker compose exec backend python -m pytest -q -p no:cacheprovider`.
 
@@ -295,24 +307,63 @@ Notebook memanggil fungsi yang sama di `ml/`, sehingga angkanya sama dengan webs
 | GET | `/api/dataset/summary` | ringkasan & statistik dataset |
 | GET | `/api/dataset/eda` | data grafik eksplorasi (distribusi, korelasi, harga per kelompok) |
 | GET | `/api/dataset/laptop?q=dell xps&batas=12` | cari laptop di dataset untuk mengisi form sekali klik (beserta harga asli & tanda data latih/uji) |
-| GET | `/api/options` | pilihan dropdown form dari dataset (merek, tipe, model CPU + clock, model GPU, resolusi, berat tipikal) + data kurs/inflasi |
-| POST | `/api/predict` | prediksi harga (IDR & EUR), rentang, kontribusi fitur, peringatan; disimpan ke tabel `predictions` |
+| GET | `/api/options` | pilihan dropdown form dari dataset (merek, seri produk, tipe, model CPU + clock, model GPU, resolusi, berat tipikal) + data kurs/inflasi |
+| POST | `/api/predict` | prediksi harga Rupiah (+ padanan euro), rentang, kontribusi fitur, peringatan; disimpan ke tabel `predictions` |
+| POST | `/api/proyeksi` | simulasi skenario harga ke depan dari asumsi inflasi & kurs (bukan prediksi model) |
 | GET | `/api/models` | daftar semua versi model & metriknya |
 | GET | `/api/evaluation/{model_id}` | semua hasil evaluasi satu model (untuk grafik) |
 | GET | `/api/predictions/history?batas=20` | riwayat prediksi |
 
 ---
 
-## Kurs & penyesuaian harga
+## Dataset Rupiah, seri produk, data baru, dan simulasi harga
 
-Harga di dataset berada pada tingkat harga **sekitar 2018** (tahun dasar ini disimpulkan dari generasi hardware-nya; Kaggle hanya mengunggahnya tahun 2024). Prediksi model dalam euro 2018 dikalikan:
+### Konversi ke Rupiah
+Harga di dataset Kaggle berada pada tingkat harga **sekitar 2018** dalam euro (tahun dasar ini disimpulkan dari generasi hardware-nya; Kaggle hanya mengunggahnya tahun 2024). Sebelum training, setiap harga diubah ke Rupiah dan disimpan di `backend/data/laptop_price_idr.csv` (kolom `Price (IDR)`, dibulatkan ke Rp1.000):
 
-- **faktor inflasi zona euro** = HICP Okt 2026 (104,77) ÷ rata-rata HICP 2018 (80,47) = **1,302**. Sumber: Eurostat via FRED seri CP0000EZ19M086NEST.
-- **kurs** Rp20.010/€ (XE, 25 Nov 2026).
+```
+Harga (Rp) = Harga (€, ~2018) × faktor inflasi zona euro × kurs EUR→IDR
+```
 
-Semua angka beserta sumbernya ada di [backend/data/penyesuaian_harga.json](backend/data/penyesuaian_harga.json). Untuk menimpanya tanpa mengubah file, isi `KURS_EUR_IDR` dan/atau `FAKTOR_INFLASI` di `.env`, lalu nyalakan ulang backend.
+- **Faktor inflasi zona euro** = HICP Okt 2026 (104,77) ÷ rata-rata HICP 2018 (80,47) = **1,302**. Sumber: Eurostat via FRED seri CP0000EZ19M086NEST.
+- **Kurs** Rp20.010/€ (XE, 25 Nov 2026).
 
-> Penyesuaian inflasi menyetarakan **nilai uang**, bukan harga pasar laptop baru: laptop dengan spesifikasi setara 2018 hari ini umumnya dijual lebih murah.
+Model dilatih langsung dengan target ln(harga Rupiah). Karena itu MAE dan RMSE dalam Rupiah, sedangkan MAPE, R², dan bobot fitur sama persis dengan versi euro (konversi hanya menggeser intersep). Untuk membuat ulang file Rupiah setelah memperbarui kurs atau HICP di `penyesuaian_harga.json`:
+
+```powershell
+cd backend
+```
+```powershell
+.\.venv\Scripts\python.exe -m ml.konversi_rupiah
+```
+```powershell
+.\.venv\Scripts\python.exe -m ml.train
+```
+
+> Konversi ini menyetarakan **nilai uang**, bukan harga pasar laptop baru: laptop dengan spesifikasi setara 2018 hari ini umumnya dijual lebih murah.
+
+### Seri produk (mis. varian ROG)
+Kolom `Product` di dataset sudah memuat seri: 38 laptop Asus ROG, ThinkPad, XPS, Legion, dan lain-lain. Fitur **Seri** diambil dari kata pertama nama produk. Khusus ROG, seri dipecah menjadi ROG Strix, ROG Zephyrus, ROG GL (gaming menengah), dan ROG G (gaming kelas atas). Seri yang muncul kurang dari 5 kali di data latih digabung menjadi “Lainnya”. Di 5-Fold CV, fitur ini menurunkan RMSE dari Rp9,37 juta menjadi Rp7,93 juta dan MAPE dari 20,58% menjadi 16,47%. Di form prediksi, seri dipilih setelah merek.
+
+### Data laptop terbaru
+Data baru **tidak dikarang**. Kelompok mengisi `backend/data/template_data_baru.csv` dari sumber nyata (wajib tanggal & link), lalu mengujinya:
+
+```powershell
+.\.venv\Scripts\python.exe -m ml.validasi_data_baru data/data_baru.csv
+```
+
+Data baru dipakai sebagai **data uji tambahan** (seberapa jauh model 2018 meleset terhadap harga pasar sekarang), bukan dicampur ke data latih. Panduan dan alasannya ada di [backend/data/PANDUAN_DATA_BARU.md](backend/data/PANDUAN_DATA_BARU.md).
+
+### Simulasi harga ke depan
+Dataset tidak punya kolom waktu, sehingga model **tidak bisa** memprediksi tren harga bulan depan. Halaman Prediksi menampilkan **simulasi skenario** (`POST /api/proyeksi`):
+
+```
+harga(t) = harga_sekarang × (1 + inflasi)^(t/12) × (1 + perubahan_kurs)^(t/12)
+```
+
+Asumsi awal inflasi adalah rata-rata inflasi zona euro sejak 2018 (dihitung dari data HICP), dan perubahan kurs bisa diatur pengguna. Hasilnya diberi label “skenario, bukan prediksi model”.
+
+Semua angka kurs dan inflasi beserta sumbernya ada di [backend/data/penyesuaian_harga.json](backend/data/penyesuaian_harga.json).
 
 ---
 
@@ -331,6 +382,6 @@ Semua angka beserta sumbernya ada di [backend/data/penyesuaian_harga.json](backe
 
 ## Sumber data
 
-- Dataset: Kaggle “Laptop Price” (file `laptop_price - dataset.csv`, diunggah 12 Nov 2024), disimpan sebagai `backend/data/laptop_price.csv`.
+- Dataset: Kaggle “Laptop Price” (file `laptop_price - dataset.csv`, diunggah 12 Nov 2024), disimpan sebagai `backend/data/laptop_price.csv` (versi Rupiah: `laptop_price_idr.csv`).
 - Inflasi: Eurostat, *Harmonized Index of Consumer Prices: Total for Euro Area (19 Countries)*, via [FRED CP0000EZ19M086NEST](https://fred.stlouisfed.org/series/CP0000EZ19M086NEST).
 - Kurs: [XE mid-market rate](https://www.xe.com/currencyconverter/convert/?Amount=1&From=EUR&To=IDR), 25 November 2026.

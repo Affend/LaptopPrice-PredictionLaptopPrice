@@ -110,8 +110,10 @@ export default function HalamanMetode() {
         </p>
         <Rumus blok tex={String.raw`\eta < \frac{2}{\lambda_{\max}}, \qquad \lambda_{\max} = \text{nilai eigen terbesar dari } \tfrac{2}{n}X^\top X`} />
         <p>
-          Fitur distandardisasi lebih dulu agar “bukit”-nya tidak terlalu lonjong, sehingga Gradient Descent cepat konvergen. Hasil
-          akhirnya harus sama (sampai beberapa angka desimal) dengan Normal Equation, dan ini diverifikasi di halaman Validasi.
+          Fitur distandardisasi lebih dulu agar “bukit”-nya tidak terlalu lonjong. Kecepatan konvergensi ditentukan oleh rasio
+          nilai eigen terkecil dan terbesar: fitur one-hot yang jarang muncul (mis. seri produk dengan sedikit laptop) membuat
+          nilai eigen terkecil sangat kecil, sehingga GD butuh sangat banyak iterasi untuk benar-benar sama dengan Normal
+          Equation. Perbandingan keduanya ditampilkan di halaman Validasi.
         </p>
       </Bagian>
 
@@ -137,18 +139,24 @@ export default function HalamanMetode() {
           ikut dipakai, model secara tidak langsung “mengintip” data uji (<b>data leakage</b>) dan skornya menjadi terlalu optimis.
         </p>
         <p>
-          Fitur kategori (merek, tipe, CPU, GPU, OS) diubah menjadi kolom 0/1 (<b>one-hot encoding</b>). Satu kategori acuan per
+          Fitur kategori (merek, seri produk, tipe, CPU, GPU, OS) diubah menjadi kolom 0/1 (<b>one-hot encoding</b>). Satu kategori acuan per
           fitur sengaja tidak diberi kolom (<b>drop-first</b>). Tanpa itu, jumlah kolom one-hot selalu 1 untuk setiap baris, sama
           persis dengan kolom intersep, sehingga terjadi kolinearitas sempurna (<i>dummy variable trap</i>). Bobot kategori dibaca
           sebagai selisih terhadap kategori acuan.
         </p>
+        <p>
+          <b>Seri produk</b> diambil dari nama produk di dataset: merek + kata pertama nama produk (mis. “Lenovo Thinkpad”,
+          “Dell Xps”, “HP 250”). Khusus Asus ROG, seri dipisah lebih rinci karena kelas harganya berbeda jauh: ROG Strix,
+          ROG Zephyrus, ROG GL… (kode GL, gaming menengah), dan ROG G… (kode G, gaming kelas atas). Seri yang muncul kurang dari
+          5 kali di data latih digabung menjadi “Lainnya”. Fitur ini dipakai karena terbukti menurunkan error 5-Fold CV.
+        </p>
       </Bagian>
 
       <Bagian id="metrik" judul="8. Metrik evaluasi">
-        <p>Semua metrik dihitung pada skala harga asli (euro), setelah prediksi dikembalikan dengan <Rumus tex="e^{\hat{y}}" />.</p>
+        <p>Semua metrik dihitung pada skala harga asli (Rupiah), setelah prediksi dikembalikan dengan <Rumus tex="e^{\hat{y}}" />.</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="rounded-lg border border-garis bg-white p-3">
-            <b>MAE</b>: rata-rata besar kesalahan, dalam euro.
+            <b>MAE</b>: rata-rata besar kesalahan, dalam Rupiah.
             <Rumus blok tex={String.raw`\text{MAE} = \frac{1}{n}\sum |y_i - \hat{y}_i|`} />
           </div>
           <div className="rounded-lg border border-garis bg-white p-3">
@@ -215,14 +223,16 @@ export default function HalamanMetode() {
         <Rumus blok tex={String.raw`\left[\, e^{\hat{y} - 1{,}96\,\text{RMSE}_{\log}},\; e^{\hat{y} + 1{,}96\,\text{RMSE}_{\log}} \,\right]`} />
         <p>Klaim 95% ini diuji pada data uji di halaman Validasi.</p>
         <p>
-          Harga di dataset berada pada tingkat harga sekitar tahun 2018. Untuk ditampilkan dalam rupiah saat ini, hasil prediksi
-          dikalikan faktor inflasi zona euro (indeks HICP Eurostat) dan kurs:
+          Dataset Kaggle mencatat harga dalam euro pada tingkat harga sekitar tahun 2018. Sebelum training, setiap harga diubah
+          ke Rupiah (file <code>laptop_price_idr.csv</code>, dibuat oleh <code>ml/konversi_rupiah.py</code>), lalu model
+          dilatih langsung dengan target ln(harga Rupiah):
         </p>
-        <Rumus blok tex={String.raw`\text{harga}_{\text{Rp}} = \widehat{\text{harga}}_{\text{€, 2018}} \times \frac{\text{HICP}_{\text{terkini}}}{\overline{\text{HICP}}_{2018}} \times \text{kurs}_{\text{€}\to\text{Rp}}`} />
+        <Rumus blok tex={String.raw`\text{harga}_{\text{Rp}} = \text{harga}_{\text{€, 2018}} \times \frac{\text{HICP}_{\text{terkini}}}{\overline{\text{HICP}}_{2018}} \times \text{kurs}_{\text{€}\to\text{Rp}}`} />
         <p>
-          Penyesuaian ini menyetarakan nilai uang, bukan harga pasar laptop baru: laptop dengan spesifikasi setara 2018 hari ini
-          umumnya lebih murah karena teknologinya sudah tua. Faktor ini tidak mengubah MAPE dan R², karena semua harga dikali
-          bilangan yang sama.
+          Konversi ini menyetarakan nilai uang, bukan harga pasar laptop baru: laptop dengan spesifikasi setara 2018 hari ini
+          umumnya lebih murah karena teknologinya sudah tua. Karena semua harga dikali bilangan yang sama dan model memakai
+          ln(harga), konversi hanya menggeser intersep sebesar ln(faktor × kurs): MAPE, R², dan bobot fitur tidak berubah,
+          sedangkan MAE dan RMSE berpindah satuan ke Rupiah.
         </p>
       </Bagian>
     </div>

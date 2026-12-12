@@ -4,7 +4,7 @@ import { useState } from "react";
 import { GrafikBatangH, GrafikHistogram, GrafikSebar, HeatmapKorelasi } from "@/components/grafik";
 import { JudulHalaman, Kartu, KotakInfo, StatTile, StatusApi } from "@/components/ui";
 import { useApi } from "@/lib/api";
-import { formatAngka, formatEuro } from "@/lib/format";
+import { formatAngka, formatJuta, formatRupiahSingkat } from "@/lib/format";
 import type { Eda, HargaGrup, RingkasanDataset } from "@/lib/tipe";
 
 const LABEL_KOLOM: Record<string, string> = {
@@ -95,7 +95,7 @@ export default function HalamanEksplorasi() {
   }
   const r = ringkasan.data;
   const e = eda.data;
-  const harga = r.statistik_numerik.find((s) => s.kolom === "Price_euros")!;
+  const harga = r.statistik_numerik.find((s) => s.kolom === "Harga_Rp")!;
   const grup = e[kelompok] as HargaGrup[];
   const sumbu = SUMBU_SEBAR.find((s) => s.kunci === sumbuX)!;
 
@@ -108,8 +108,8 @@ export default function HalamanEksplorasi() {
         <StatTile label="Baris dipakai" nilai={formatAngka(r.jumlah_baris_dipakai, 0)} catatan={`${r.baris_dibuang.length} dikeluarkan`} />
         <StatTile label="Kolom" nilai={r.jumlah_kolom_mentah} />
         <StatTile label="Nilai kosong" nilai={r.nilai_kosong} catatan={`duplikat penuh: ${r.baris_duplikat}`} />
-        <StatTile label="Median harga" nilai={formatEuro(harga.median)} catatan={`rata-rata ${formatEuro(harga.rata_rata)}`} />
-        <StatTile label="Rentang harga" nilai={<span className="text-lg">{formatEuro(harga.min)} – {formatEuro(harga.max)}</span>} />
+        <StatTile label="Median harga" nilai={formatRupiahSingkat(harga.median)} catatan={`rata-rata ${formatRupiahSingkat(harga.rata_rata)}`} />
+        <StatTile label="Rentang harga" nilai={<span className="text-lg">{formatRupiahSingkat(harga.min)} – {formatRupiahSingkat(harga.max)}</span>} />
       </div>
 
       {r.baris_dibuang.length > 0 && (
@@ -136,8 +136,8 @@ export default function HalamanEksplorasi() {
       >
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div>
-            <h3 className="mb-1 text-sm font-medium">Harga (euro)</h3>
-            <GrafikHistogram data={e.distribusi_harga} labelX="Harga (euro)" formatX={(v) => formatAngka(v, 0)} />
+            <h3 className="mb-1 text-sm font-medium">Harga (Rp)</h3>
+            <GrafikHistogram data={e.distribusi_harga} labelX="Harga (Rp)" formatX={(v) => formatJuta(v, 0)} />
           </div>
           <div>
             <h3 className="mb-1 text-sm font-medium">ln(harga)</h3>
@@ -181,7 +181,7 @@ export default function HalamanEksplorasi() {
       >
         <GrafikBatangH
           lebarLabel={150}
-          formatNilai={(v) => formatEuro(v)}
+          formatNilai={(v) => formatRupiahSingkat(v)}
           data={grup.map((g) => ({ label: g.grup, nilai: g.median, ...g }))}
           tooltip={(d) => {
             const g = grup.find((x) => x.grup === d.label)!;
@@ -189,10 +189,10 @@ export default function HalamanEksplorasi() {
               judul: d.label,
               baris: [
                 ["Jumlah laptop", g.jumlah],
-                ["Median", formatEuro(g.median)],
-                ["Kuartil 1 – 3", `${formatEuro(g.q1)} – ${formatEuro(g.q3)}`],
-                ["Rata-rata", formatEuro(g.rata_rata)],
-                ["Min – maks", `${formatEuro(g.min)} – ${formatEuro(g.max)}`],
+                ["Median", formatRupiahSingkat(g.median)],
+                ["Kuartil 1 – 3", `${formatRupiahSingkat(g.q1)} – ${formatRupiahSingkat(g.q3)}`],
+                ["Rata-rata", formatRupiahSingkat(g.rata_rata)],
+                ["Min – maks", `${formatRupiahSingkat(g.min)} – ${formatRupiahSingkat(g.max)}`],
               ],
             };
           }}
@@ -218,9 +218,9 @@ export default function HalamanEksplorasi() {
             judul: `${s.merek} · ${s.tipe}`,
           }))}
           labelX={sumbu.label}
-          labelY="Harga (euro)"
+          labelY="Harga (Rp)"
           formatX={(v) => formatAngka(v, sumbuX === "berat" ? 1 : 0)}
-          formatY={(v) => formatAngka(v, 0)}
+          formatY={(v) => formatJuta(v, 0)}
           logX={sumbu.log}
           logXPangkatDua
           logY

@@ -16,11 +16,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ml.preprocessing import bersihkan_data, ekstrak_fitur, muat_dataset
+from ml.preprocessing import KATEGORI_LAINNYA, bersihkan_data, ekstrak_fitur, muat_dataset
 
 # Nama tampilan kolom numerik (satuan asli)
 LABEL_NUMERIK = {
-    "Price_euros": "Harga (euro)",
+    "Harga_Rp": "Harga (Rp)",
     "Inches": "Ukuran layar (inci)",
     "Ram": "RAM (GB)",
     "Weight": "Berat (kg)",
@@ -68,7 +68,7 @@ def _statistik(nilai: pd.Series) -> dict:
 
 def ringkasan(data: DataDataset) -> dict:
     """Isi endpoint GET /api/dataset/summary."""
-    tabel = data.fitur.assign(Price_euros=data.bersih["Price_euros"].to_numpy())
+    tabel = data.fitur.assign(Harga_Rp=data.bersih["Harga_Rp"].to_numpy())
     return {
         "nama_file": data.path.name,
         "jumlah_baris_mentah": int(len(data.mentah)),
@@ -82,7 +82,7 @@ def ringkasan(data: DataDataset) -> dict:
         "statistik_numerik": [
             {"kolom": k, "label": LABEL_NUMERIK[k], **_statistik(tabel[k])} for k in LABEL_NUMERIK
         ],
-        "statistik_log_harga": _statistik(np.log(tabel["Price_euros"])),
+        "statistik_log_harga": _statistik(np.log(tabel["Harga_Rp"])),
         "jumlah_per_kategori": {
             kolom: [{"kategori": str(k), "jumlah": int(v)} for k, v in data.fitur[kolom].value_counts().items()]
             for kolom in ["Company", "TypeName", "CPU_Kategori", "GPU_Merek", "OS"]
@@ -102,7 +102,7 @@ def _histogram(nilai: np.ndarray, jumlah_bin: int = 30) -> list[dict]:
 
 def _harga_per(tabel: pd.DataFrame, kolom: str) -> list[dict]:
     """Statistik harga per kelompok (untuk grafik batang & ringkasan box plot)."""
-    grup = tabel.groupby(kolom)["Price_euros"]
+    grup = tabel.groupby(kolom)["Harga_Rp"]
     hasil = pd.DataFrame(
         {
             "jumlah": grup.size(),
@@ -119,8 +119,8 @@ def _harga_per(tabel: pd.DataFrame, kolom: str) -> list[dict]:
 
 def eda(data: DataDataset) -> dict:
     """Isi endpoint GET /api/dataset/eda."""
-    tabel = data.fitur.assign(Price_euros=data.bersih["Price_euros"].to_numpy())
-    harga = tabel["Price_euros"].to_numpy(float)
+    tabel = data.fitur.assign(Harga_Rp=data.bersih["Harga_Rp"].to_numpy())
+    harga = tabel["Harga_Rp"].to_numpy(float)
     kolom_korelasi = ["Inches", "Ram", "Weight", "CPU_GHz", "Lebar_px", "Tinggi_px", "PPI", "SSD_GB", "HDD_GB", "Flash_GB"]
     matriks = tabel[kolom_korelasi].assign(ln_harga=np.log(harga)).corr()
     tabel["Ram_kategori"] = tabel["Ram"].astype(int).astype(str) + " GB"
@@ -257,8 +257,20 @@ def opsi_form(data: DataDataset) -> dict:
     cpu_umum = max(cpu, key=lambda d: d["jumlah"])
     gpu_umum = max(gpu, key=lambda d: d["jumlah"])
     tipe, inci = str(modus["TypeName"]), float(modus["Inches"])
+    # Seri produk: hanya yang cukup sering (>= 5 laptop) agar punya efek sendiri
+    # di model; seri langka cukup dipilih sebagai "tidak tahu / lainnya".
+    seri = (
+        F[F["Seri"] != KATEGORI_LAINNYA]
+        .groupby(["Seri", "Company"]).size().reset_index(name="jumlah")
+        .query("jumlah >= 5").sort_values("jumlah", ascending=False)
+    )
+    company_default = str(modus["Company"])
+    seri_default = seri[seri["Company"] == company_default]
     return {
         "company": kategori("Company"),
+        "seri": [
+            {"nilai": str(r.Seri), "company": str(r.Company), "jumlah": int(r.jumlah)} for r in seri.itertuples()
+        ],
         "type_name": kategori("TypeName"),
         "cpu_kategori": kategori("CPU_Kategori"),
         "cpu_model": cpu,
@@ -285,7 +297,8 @@ def opsi_form(data: DataDataset) -> dict:
             for k in ["Inches", "Ram", "Weight", "CPU_GHz", "Lebar_px", "Tinggi_px", "SSD_GB", "HDD_GB", "Flash_GB"]
         },
         "nilai_default": {
-            "company": str(modus["Company"]),
+            "company": company_default,
+            "seri": str(seri_default.iloc[0].Seri) if len(seri_default) else None,
             "type_name": tipe,
             "inches": inci,
             "ram_gb": float(modus["Ram"]),
@@ -333,10 +346,11 @@ def daftar_laptop(data: DataDataset) -> list[dict]:
                 "id": i,
                 "label": f"{b['Company']} {b['Product']}",
                 "ringkas": f"{b['TypeName']} · {cpu} · RAM {int(f['Ram'])} GB · {b['Memory']} · {float(f['Inches']):g} inci",
-                "harga_euro": float(b["Price_euros"]),
+                "harga_rp": float(b["Harga_Rp"]),
                 "set": "uji" if i in uji else "latih",
                 "input": {
                     "company": str(f["Company"]),
+                    "seri": str(f["Seri"]) if f["Seri"] != KATEGORI_LAINNYA else None,
                     "type_name": str(f["TypeName"]),
                     "inches": float(f["Inches"]),
                     "ram_gb": float(f["Ram"]),
@@ -374,7 +388,7 @@ def cari_laptop(daftar: list[dict], kata_kunci: str, batas: int = 12) -> dict:
         cocok = [d for d in daftar if all(k in d["_teks"] for k in kata)]
         cocok.sort(key=lambda d: d["set"] != "uji")  # sort stabil: uji dulu, urutan lain tetap
     else:
-        uji = sorted((d for d in daftar if d["set"] == "uji"), key=lambda d: d["harga_euro"])
+        uji = sorted((d for d in daftar if d["set"] == "uji"), key=lambda d: d["harga_rp"])
         langkah = max(1, len(uji) // batas)
         cocok = uji[::langkah]
     return {

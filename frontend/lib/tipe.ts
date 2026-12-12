@@ -68,9 +68,9 @@ export interface Fold extends Metrik {
 }
 
 export interface TitikResidual {
-  aktual_euro: number;
-  prediksi_euro: number;
-  residual_euro: number;
+  aktual_rp: number;
+  prediksi_rp: number;
+  residual_rp: number;
   residual_log: number;
   company: string;
   product: string;
@@ -139,7 +139,7 @@ export interface Evaluasi {
         kurtosis_excess: number;
         shapiro_w: number;
         shapiro_p: number;
-        korelasi_abs_residual_vs_prediksi: number;
+        korelasi_abs_residual_vs_prediksi: number | null;
       };
     };
     qq_plot: { titik: { teoretis: number; sampel: number }[] };
@@ -163,9 +163,9 @@ export interface Evaluasi {
       ram: string;
       memory: string;
       gpu_type: string;
-      aktual_euro: number;
-      prediksi_euro: number;
-      error_euro: number;
+      aktual_rp: number;
+      prediksi_rp: number;
+      error_rp: number;
       error_persen: number;
       arah: string;
     }[];
@@ -225,6 +225,15 @@ export interface RingkasanRun {
   penyesuaian_harga: PenyesuaianHarga;
 }
 
+/** POST /api/proyeksi: simulasi skenario harga ke depan (bukan prediksi model). */
+export interface HasilProyeksi {
+  jenis: string;
+  rumus: string;
+  asumsi: { inflasi_tahunan_persen: number; perubahan_kurs_tahunan_persen: number };
+  titik: { bulan: number; faktor: number; harga_rp: number; bawah_rp: number; atas_rp: number }[];
+  perubahan_total_persen: number;
+}
+
 export interface PenyesuaianHarga {
   tahun_dasar_data: number;
   alasan_tahun_dasar: string;
@@ -234,6 +243,9 @@ export interface PenyesuaianHarga {
   sumber_hicp: string;
   faktor_inflasi: number;
   faktor_inflasi_diubah_manual: boolean;
+  /** Inflasi zona euro rata-rata per tahun sejak tahun dasar (dari data HICP). */
+  inflasi_tahunan_rata_rata_persen: number;
+  rentang_tahun_inflasi: number;
   kurs_eur_idr: number;
   kurs_diubah_manual: boolean;
   sumber_kurs: string;
@@ -310,6 +322,8 @@ export interface ModelGpu {
 
 export interface Opsi {
   company: { nilai: string; jumlah: number }[];
+  /** Seri produk (mis. "ROG Strix") yang cukup sering muncul, beserta mereknya. */
+  seri: { nilai: string; company: string; jumlah: number }[];
   type_name: { nilai: string; jumlah: number }[];
   cpu_kategori: { nilai: string; jumlah: number }[];
   cpu_model: ModelCpu[];
@@ -331,6 +345,8 @@ export interface Opsi {
 
 export interface InputPrediksi {
   company: string;
+  /** Seri produk; null = tidak tahu (dianggap kelompok "Lainnya"). */
+  seri?: string | null;
   type_name: string;
   inches: number;
   ram_gb: number;
@@ -355,7 +371,7 @@ export interface LaptopDataset {
   id: number;
   label: string;
   ringkas: string;
-  harga_euro: number;
+  harga_rp: number;
   set: "latih" | "uji";
   input: InputPrediksi;
 }
@@ -378,7 +394,7 @@ export interface HasilPrediksi {
   rentang: { metode: string; z: number; rmse_log_cv: number };
   kontribusi: {
     intersep_log: number;
-    harga_acuan_euro: number;
+    harga_acuan_rp: number;
     fitur: { fitur: string; label: string; kontribusi_log: number; efek_persen: number }[];
     acuan: { kategori: Record<string, string>; keterangan: string };
   };

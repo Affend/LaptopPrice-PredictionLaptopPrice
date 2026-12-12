@@ -39,10 +39,10 @@ def ekspor_semua(hasil: dict, df_bersih: pd.DataFrame, F: pd.DataFrame, folder: 
     file = []
 
     # 1. Distribusi harga: asli vs log
-    harga = df_bersih["Price_euros"].to_numpy(float)
+    harga = df_bersih["Harga_Rp"].to_numpy(float)
     fig, ax = plt.subplots(1, 2, figsize=(10, 4))
     ax[0].hist(harga, bins=40, color=WARNA_UTAMA, alpha=0.85)
-    ax[0].set(title=f"Harga asli (skewness {pd.Series(harga).skew():.2f})", xlabel="Harga (euro)", ylabel="Jumlah laptop")
+    ax[0].set(title=f"Harga asli (skewness {pd.Series(harga).skew():.2f})", xlabel="Harga (Rp)", ylabel="Jumlah laptop")
     ax[1].hist(np.log(harga), bins=40, color=WARNA_KEDUA, alpha=0.85)
     ax[1].set(title=f"ln(harga) (skewness {pd.Series(np.log(harga)).skew():.2f})", xlabel="ln(harga)")
     file.append(_simpan(fig, folder, "01_distribusi_harga.png"))
@@ -71,23 +71,23 @@ def ekspor_semua(hasil: dict, df_bersih: pd.DataFrame, F: pd.DataFrame, folder: 
     ax.bar(posisi - 0.2, cv_rata, 0.4, yerr=cv_std, capsize=3, label="RMSE 5-Fold CV (latih)", color=WARNA_UTAMA)
     ax.bar(posisi + 0.2, uji, 0.4, label="RMSE data uji", color=WARNA_KEDUA)
     ax.set_xticks(posisi, nama_model, rotation=20, ha="right")
-    ax.set(ylabel="RMSE (euro)", title="Perbandingan model terhadap baseline")
+    ax.set(ylabel="RMSE (Rp)", title="Perbandingan model terhadap baseline")
     ax.legend()
     file.append(_simpan(fig, folder, "03_perbandingan_model.png"))
 
     # 4. Prediksi vs aktual (data uji, model terbaik)
     titik = pd.DataFrame(m["residual"]["titik"])
     fig, ax = plt.subplots(figsize=(6, 6))
-    ax.scatter(titik["aktual_euro"], titik["prediksi_euro"], s=12, alpha=0.6, color=WARNA_UTAMA)
-    batas = [0, max(titik["aktual_euro"].max(), titik["prediksi_euro"].max()) * 1.05]
+    ax.scatter(titik["aktual_rp"], titik["prediksi_rp"], s=12, alpha=0.6, color=WARNA_UTAMA)
+    batas = [0, max(titik["aktual_rp"].max(), titik["prediksi_rp"].max()) * 1.05]
     ax.plot(batas, batas, "--", color=WARNA_ABU, label="prediksi = aktual")
-    ax.set(xlabel="Harga aktual (euro)", ylabel="Harga prediksi (euro)", title=f"Prediksi vs aktual — {label}")
+    ax.set(xlabel="Harga aktual (Rp)", ylabel="Harga prediksi (Rp)", title=f"Prediksi vs aktual — {label}")
     ax.legend()
     file.append(_simpan(fig, folder, "04_prediksi_vs_aktual.png"))
 
     # 5. Residual vs prediksi (skala log)
     fig, ax = plt.subplots(figsize=(7, 4.5))
-    ax.scatter(np.log(titik["prediksi_euro"]), titik["residual_log"], s=12, alpha=0.6, color=WARNA_UTAMA)
+    ax.scatter(np.log(titik["prediksi_rp"]), titik["residual_log"], s=12, alpha=0.6, color=WARNA_UTAMA)
     ax.axhline(0, color=WARNA_ABU, linestyle="--")
     ax.set(xlabel="Prediksi ln(harga)", ylabel="Residual ln(harga)", title="Residual vs prediksi (data uji)")
     file.append(_simpan(fig, folder, "05_residual_vs_prediksi.png"))
@@ -116,7 +116,7 @@ def ekspor_semua(hasil: dict, df_bersih: pd.DataFrame, F: pd.DataFrame, folder: 
     ax.plot(lc["jumlah_data_latih"], lc["rmse_latih"], "o-", color=WARNA_UTAMA, label="Error latih")
     ax.fill_between(lc["jumlah_data_latih"], lc["rmse_validasi"] - lc["rmse_validasi_std"], lc["rmse_validasi"] + lc["rmse_validasi_std"], color=WARNA_KEDUA, alpha=0.15)
     ax.plot(lc["jumlah_data_latih"], lc["rmse_validasi"], "o-", color=WARNA_KEDUA, label="Error validasi")
-    ax.set(xlabel="Jumlah data latih", ylabel="RMSE (euro)", title=f"Learning curve — {label}")
+    ax.set(xlabel="Jumlah data latih", ylabel="RMSE (Rp)", title=f"Learning curve — {label}")
     ax.legend()
     file.append(_simpan(fig, folder, "08_learning_curve.png"))
 
@@ -158,7 +158,7 @@ def ekspor_semua(hasil: dict, df_bersih: pd.DataFrame, F: pd.DataFrame, folder: 
     ax.errorbar(alpha["alpha"], alpha["rmse_cv"], yerr=alpha["rmse_cv_std"], fmt="o-", capsize=3, color=WARNA_UTAMA)
     ax.axvline(hasil["pemilihan_alpha"]["alpha_terbaik"], color=WARNA_KEDUA, linestyle="--", label="alpha terpilih")
     ax.set_xscale("log")
-    ax.set(xlabel="alpha (skala log)", ylabel="RMSE 5-Fold CV (euro)", title="Pemilihan alpha Ridge")
+    ax.set(xlabel="alpha (skala log)", ylabel="RMSE 5-Fold CV (Rp)", title="Pemilihan alpha Ridge")
     ax.legend()
     file.append(_simpan(fig, folder, "12_pemilihan_alpha.png"))
 

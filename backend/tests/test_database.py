@@ -110,3 +110,23 @@ def test_hapus_run_ikut_menghapus_model_dan_evaluasi(db_sementara, hasil_trainin
         s.commit()
         assert s.scalar(select(func.count(ModelVersion.id))) == 0
         assert s.scalar(select(func.count(EvaluationResult.id))) == 0
+
+
+def test_model_format_lama_ditolak_saat_dimuat(db_sementara, hasil_training):
+    """Model lama (target euro, tanpa seri) tidak boleh terpakai diam-diam."""
+    import pytest
+
+    from app.layanan_prediksi import muat_model_aktif
+
+    pembuat_session, folder_model = db_sementara
+    hasil, model_terlatih = hasil_training
+    with pembuat_session() as session:
+        repository.simpan_hasil_training(session, hasil, model_terlatih, folder_model)
+        aktif = repository.ambil_model_aktif(session)
+        assert muat_model_aktif(session).nama_model == aktif.nama_model  # format terbaru: berhasil
+        path = repository.path_absolut(aktif.path_file)
+        paket = joblib.load(path)
+        paket.pop("versi_format")  # meniru file model buatan versi lama
+        joblib.dump(paket, path)
+        with pytest.raises(ValueError, match="format lama"):
+            muat_model_aktif(session)

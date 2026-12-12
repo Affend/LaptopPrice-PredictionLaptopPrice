@@ -56,6 +56,11 @@ RANDOM_STATE = 42          # benih acak untuk split & K-Fold -> hasil bisa direp
 UKURAN_DATA_UJI = 0.2      # 20% data uji, 80% data latih
 JUMLAH_FOLD = 5            # 5-Fold Cross Validation
 Z_95 = 1.96                # nilai z untuk rentang kepercayaan ~95% (distribusi normal)
+# Versi format file model. Naikkan jika arti prediksi/fitur berubah, agar model
+# lama tidak terpakai diam-diam:
+#   1 = target ln(harga euro), tanpa fitur seri
+#   2 = target ln(harga Rupiah) + fitur seri produk
+VERSI_FORMAT_MODEL = 2
 
 
 class Pengaturan(BaseSettings):
@@ -75,7 +80,7 @@ class Pengaturan(BaseSettings):
     database_url: str = Field(default_factory=_url_database_bawaan)
 
     # Lokasi dataset
-    path_dataset: Path = FOLDER_DATA / "laptop_price.csv"
+    path_dataset: Path = FOLDER_DATA / "laptop_price_idr.csv"  # harga Rupiah (ml/konversi_rupiah.py)
     path_penyesuaian_harga: Path = FOLDER_DATA / "penyesuaian_harga.json"
 
     # Kurs & penyesuaian harga. Jika dikosongkan, nilai diambil dari
@@ -124,6 +129,14 @@ def info_penyesuaian_harga(pengaturan: Pengaturan | None = None) -> dict:
     indeks_terkini = data["hicp"]["terkini"]["indeks"]
     faktor_dari_data = indeks_terkini / rata_rata_dasar
 
+    # Inflasi tahunan rata-rata sejak tahun dasar (dipakai sebagai asumsi awal
+    # simulasi harga ke depan). Rata-rata indeks tahun dasar dianggap berada di
+    # pertengahan tahun (bulan ke-6,5), lalu dihitung laju majemuk per tahun:
+    #     (indeks_terkini / rata_rata_dasar)^(1 / jumlah_tahun) - 1
+    tahun, bulan = (int(x) for x in data["hicp"]["terkini"]["periode"].split("-"))
+    jumlah_tahun = (tahun - data["tahun_dasar_data"]) + (bulan - 6.5) / 12
+    inflasi_tahunan = faktor_dari_data ** (1 / jumlah_tahun) - 1
+
     return {
         "tahun_dasar_data": data["tahun_dasar_data"],
         "alasan_tahun_dasar": data["alasan_tahun_dasar"],
@@ -133,6 +146,8 @@ def info_penyesuaian_harga(pengaturan: Pengaturan | None = None) -> dict:
         "sumber_hicp": data["hicp"]["sumber"],
         "faktor_inflasi": pengaturan.faktor_inflasi or faktor_dari_data,
         "faktor_inflasi_diubah_manual": pengaturan.faktor_inflasi is not None,
+        "inflasi_tahunan_rata_rata_persen": inflasi_tahunan * 100,
+        "rentang_tahun_inflasi": jumlah_tahun,
         "kurs_eur_idr": pengaturan.kurs_eur_idr or data["kurs_eur_idr"]["nilai"],
         "kurs_diubah_manual": pengaturan.kurs_eur_idr is not None,
         "sumber_kurs": data["kurs_eur_idr"]["sumber"],

@@ -3,7 +3,7 @@ import RingkasanBeranda from "@/components/RingkasanBeranda";
 import { Kartu } from "@/components/ui";
 
 const ALUR = [
-  { judul: "Dataset CSV", isi: "Kaggle “Laptop Price”: spesifikasi & harga laptop dalam euro" },
+  { judul: "Dataset CSV", isi: "Kaggle “Laptop Price”: spesifikasi & harga laptop (euro, dikonversi ke Rupiah)" },
   { judul: "Preprocessing", isi: "Parsing teks → angka, PPI, log2 kapasitas, one-hot, standardisasi" },
   { judul: "Training & validasi", isi: "Split 80/20, 5-Fold CV, 7 model dibandingkan dengan baseline" },
   { judul: "Penyimpanan", isi: "Model → file .joblib · Hasil evaluasi → PostgreSQL (per versi)" },

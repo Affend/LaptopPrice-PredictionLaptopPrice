@@ -14,6 +14,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from ml.preprocessing import KATEGORI_LAINNYA
+
 
 class InputPrediksi(BaseModel):
     model_config = ConfigDict(
@@ -55,6 +57,9 @@ class InputPrediksi(BaseModel):
     flash_gb: float = Field(default=0, ge=0, le=2000)
     gpu_merek: str = Field(min_length=1, max_length=40)
     os: str = Field(min_length=1, max_length=40)
+    # Seri / lini produk (mis. "ROG Strix", "Lenovo Thinkpad"). Kosong = seri
+    # tidak diketahui -> diperlakukan sebagai kelompok "Lainnya".
+    seri: str | None = Field(default=None, max_length=60)
     # Nama model CPU/GPU yang dipilih di form (mis. "Intel Core i5 7200U").
     # Tidak dipakai model (model memakai cpu_kategori, cpu_ghz, gpu_merek),
     # hanya disimpan di riwayat agar mudah dibaca.
@@ -86,7 +91,26 @@ class InputPrediksi(BaseModel):
             "Flash_GB": self.flash_gb,
             "GPU_Merek": self.gpu_merek,
             "OS": self.os,
+            "Seri": self.seri or KATEGORI_LAINNYA,
         }
+
+
+class InputProyeksi(BaseModel):
+    """Input POST /api/proyeksi: harga hasil prediksi + asumsi skenario."""
+
+    harga_rp: float = Field(gt=0, description="Harga prediksi sekarang (Rp)")
+    rentang_rp: tuple[float, float] = Field(description="Rentang ~95% sekarang (Rp)")
+    bulan: int = Field(default=12, ge=1, le=36, description="Berapa bulan ke depan")
+    inflasi_tahunan_persen: float = Field(ge=-20, le=50, description="Asumsi inflasi harga (euro) per tahun")
+    perubahan_kurs_tahunan_persen: float = Field(
+        default=0, ge=-50, le=50, description="Asumsi perubahan kurs Rp per € per tahun (+ = Rupiah melemah)"
+    )
+
+    @model_validator(mode="after")
+    def _rentang_urut(self):
+        if not (0 < self.rentang_rp[0] <= self.harga_rp <= self.rentang_rp[1]):
+            raise ValueError("rentang_rp harus [bawah, atas] dan mengapit harga_rp")
+        return self
 
 
 class ItemKontribusi(BaseModel):
@@ -98,7 +122,7 @@ class ItemKontribusi(BaseModel):
 
 class Kontribusi(BaseModel):
     intersep_log: float
-    harga_acuan_euro: float
+    harga_acuan_rp: float
     fitur: list[ItemKontribusi]
     acuan: dict
 
@@ -106,12 +130,12 @@ class Kontribusi(BaseModel):
 class ResponsPrediksi(BaseModel):
     prediksi_id: int
     model: dict
-    harga_dataset_eur: float = Field(description="Prediksi pada tingkat harga dataset (sekitar 2018)")
-    rentang_dataset_eur: list[float]
-    harga_sekarang_eur: float = Field(description="Setelah disesuaikan inflasi zona euro")
-    rentang_sekarang_eur: list[float]
-    harga_idr: float = Field(description="Setelah penyesuaian inflasi & dikonversi ke rupiah")
+    harga_idr: float = Field(description="Prediksi harga dalam Rupiah (target model)")
     rentang_idr: list[float]
+    harga_sekarang_eur: float = Field(description="Padanan euro sekarang = Rupiah ÷ kurs")
+    rentang_sekarang_eur: list[float]
+    harga_dataset_eur: float = Field(description="Padanan euro tingkat harga dataset (~2018) = Rupiah ÷ kurs ÷ faktor inflasi")
+    rentang_dataset_eur: list[float]
     prediksi_log: float
     rentang: dict
     kontribusi: Kontribusi

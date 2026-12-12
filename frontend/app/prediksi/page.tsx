@@ -12,12 +12,14 @@
  */
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { GrafikBatangH } from "@/components/grafik";
+import { GrafikBatangH, GrafikGaris } from "@/components/grafik";
+import { SERI } from "@/lib/warna";
 import { JudulHalaman, Kartu, KotakInfo, Lencana, PesanGalat, StatusApi } from "@/components/ui";
 import { GalatApi, kirimJson, useApi } from "@/lib/api";
 import {
   formatAngka,
   formatEuro,
+  formatJuta,
   formatPersen,
   formatRupiah,
   formatRupiahSingkat,
@@ -27,6 +29,7 @@ import { labelFitur } from "@/lib/label";
 import type {
   HasilCariLaptop,
   HasilPrediksi,
+  HasilProyeksi,
   InputPrediksi,
   LaptopDataset,
   ModelCpu,
@@ -154,7 +157,7 @@ function CariLaptop({ onPakai, idTerpakai }: { onPakai: (l: LaptopDataset) => vo
                   <div className="text-xs text-tinta-2">{l.ringkas}</div>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                     <span className="text-tinta-2">
-                      Harga asli: <b className="text-tinta">{formatEuro(l.harga_euro)}</b>
+                      Harga asli: <b className="text-tinta">{formatRupiahSingkat(l.harga_rp)}</b>
                     </span>
                     <Lencana warna={l.set === "uji" ? "hijau" : "abu"}>data {l.set}</Lencana>
                   </div>
@@ -217,6 +220,12 @@ function FormSpesifikasi({
     const g: ModelGpu = opsi.gpu_model.find((x) => x.nilai === nama)!;
     setForm({ ...form, gpu_model: g.nilai, gpu_merek: g.merek });
   };
+  // Seri produk mengikuti merek yang dipilih; mengganti merek memilih seri terpopuler merek itu
+  const seriMerek = opsi.seri.filter((s) => s.company === form.company);
+  const pilihMerek = (company: string) => {
+    const seri = opsi.seri.find((s) => s.company === company)?.nilai ?? null;
+    ubahUmum({ company, seri });
+  };
   const berat = beratTipikal(opsi, form.type_name, form.inches);
   const kosongPenyimpanan = form.ssd_gb + form.hdd_gb + form.flash_gb <= 0;
 
@@ -225,7 +234,25 @@ function FormSpesifikasi({
       <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <legend className="mb-3 flex w-full items-center gap-2 border-b border-garis pb-2 text-sm font-semibold text-tinta"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-biru-muda text-xs font-bold text-biru-tua">1</span>Laptop</legend>
         <Bidang label="Merek">
-          <PilihTeks nilai={form.company} opsi={opsi.company} onUbah={(v) => ubahUmum({ company: v })} />
+          <PilihTeks nilai={form.company} opsi={opsi.company} onUbah={pilihMerek} />
+        </Bidang>
+        <Bidang
+          label="Seri produk"
+          bantuan="Lini produk dari nama laptop, mis. ROG Strix vs ROG GL, ThinkPad vs IdeaPad. Pilih “tidak tahu” jika serinya tidak ada."
+        >
+          <select
+            className={KELAS_INPUT}
+            value={form.seri ?? ""}
+            onChange={(e) => ubahUmum({ seri: e.target.value || null })}
+          >
+            {seriMerek.map((s) => (
+              <option key={s.nilai} value={s.nilai}>
+                {s.nilai} ({s.jumlah} laptop)
+              </option>
+            ))}
+            {form.seri && !seriMerek.some((s) => s.nilai === form.seri) && <option value={form.seri}>{form.seri} (jarang)</option>}
+            <option value="">Tidak tahu / seri lain</option>
+          </select>
         </Bidang>
         <Bidang label="Tipe laptop" bantuan="Notebook = laptop biasa; Ultrabook = tipis & ringan; Gaming = GPU kuat.">
           <PilihTeks nilai={form.type_name} opsi={opsi.type_name} onUbah={(v) => ubahUmum({ type_name: v })} />
@@ -401,8 +428,8 @@ function FormSpesifikasi({
 // Hasil prediksi
 // ---------------------------------------------------------------------------
 function PerbandinganHargaAsli({ hasil, laptop }: { hasil: HasilPrediksi; laptop: LaptopDataset }) {
-  const selisih = ((hasil.harga_dataset_eur - laptop.harga_euro) / laptop.harga_euro) * 100;
-  const diDalam = laptop.harga_euro >= hasil.rentang_dataset_eur[0] && laptop.harga_euro <= hasil.rentang_dataset_eur[1];
+  const selisih = ((hasil.harga_idr - laptop.harga_rp) / laptop.harga_rp) * 100;
+  const diDalam = laptop.harga_rp >= hasil.rentang_idr[0] && laptop.harga_rp <= hasil.rentang_idr[1];
   return (
     <div className="rounded-lg border border-garis bg-white p-4 text-sm">
       <div className="mb-2 flex flex-wrap items-center gap-2 font-semibold">
@@ -412,11 +439,11 @@ function PerbandinganHargaAsli({ hasil, laptop }: { hasil: HasilPrediksi; laptop
       <div className="grid grid-cols-3 gap-2 text-center">
         <div>
           <div className="text-xs text-tinta-2">Harga asli (dataset)</div>
-          <div className="angka text-lg font-semibold">{formatEuro(laptop.harga_euro)}</div>
+          <div className="angka text-lg font-semibold">{formatRupiahSingkat(laptop.harga_rp)}</div>
         </div>
         <div>
           <div className="text-xs text-tinta-2">Prediksi model</div>
-          <div className="angka text-lg font-semibold">{formatEuro(hasil.harga_dataset_eur)}</div>
+          <div className="angka text-lg font-semibold">{formatRupiahSingkat(hasil.harga_idr)}</div>
         </div>
         <div>
           <div className="text-xs text-tinta-2">Selisih</div>
@@ -431,6 +458,97 @@ function PerbandinganHargaAsli({ hasil, laptop }: { hasil: HasilPrediksi; laptop
           ? "Laptop ini termasuk data uji: tidak dipakai saat melatih model, jadi ini perbandingan yang jujur."
           : "Laptop ini termasuk data latih (sudah dipakai melatih model), jadi bukan uji yang sepenuhnya adil. Pilih laptop bertanda “data uji” untuk menguji model."}
       </p>
+    </div>
+  );
+}
+
+/**
+ * Simulasi harga ke depan. Dataset tidak punya kolom waktu, jadi model TIDAK bisa
+ * memprediksi tren harga. Yang ditampilkan adalah skenario "jika asumsi inflasi &
+ * kurs ini benar", dihitung oleh backend (POST /api/proyeksi).
+ */
+function SimulasiKeDepan({ hasil }: { hasil: HasilPrediksi }) {
+  const p = hasil.penyesuaian_harga;
+  const [bulan, setBulan] = useState(12);
+  const [inflasi, setInflasi] = useState(() => Number(p.inflasi_tahunan_rata_rata_persen.toFixed(1)));
+  const [kurs, setKurs] = useState(0);
+  const [proyeksi, setProyeksi] = useState<HasilProyeksi | null>(null);
+  const [galat, setGalat] = useState<GalatApi | null>(null);
+
+  useEffect(() => {
+    let batal = false;
+    // ditunda sebentar agar tidak mengirim permintaan di setiap gerakan slider
+    const t = setTimeout(() => {
+      kirimJson<HasilProyeksi>("/api/proyeksi", {
+        harga_rp: hasil.harga_idr,
+        rentang_rp: hasil.rentang_idr,
+        bulan,
+        inflasi_tahunan_persen: inflasi,
+        perubahan_kurs_tahunan_persen: kurs,
+      })
+        .then((d) => !batal && (setProyeksi(d), setGalat(null)))
+        .catch((e) => !batal && setGalat(e as GalatApi));
+    }, 250);
+    return () => {
+      batal = true;
+      clearTimeout(t);
+    };
+  }, [hasil.harga_idr, hasil.rentang_idr, bulan, inflasi, kurs]);
+
+  const akhir = proyeksi?.titik[proyeksi.titik.length - 1];
+  return (
+    <div className="rounded-xl border border-garis bg-white p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-semibold">Simulasi harga ke depan</h3>
+        <Lencana warna="abu">skenario, bukan prediksi model</Lencana>
+      </div>
+      <p className="mt-1 text-xs text-tinta-2">
+        Dataset tidak memiliki data waktu, sehingga model tidak bisa mempelajari tren harga dari bulan ke bulan. Di sini harga
+        hari ini diproyeksikan dengan asumsi yang bisa Anda ubah. Asumsi awal inflasi ={" "}
+        {formatPersen(p.inflasi_tahunan_rata_rata_persen, 1)}/tahun, yaitu rata-rata inflasi zona euro sejak{" "}
+        {p.tahun_dasar_data} (HICP Eurostat).
+      </p>
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Bidang label={`Jangka waktu: ${bulan} bulan`}>
+          <input type="range" min={1} max={36} value={bulan} onChange={(e) => setBulan(Number(e.target.value))} className="w-full accent-biru" />
+        </Bidang>
+        <Bidang label="Inflasi harga per tahun (%)">
+          <input type="number" step={0.1} min={-20} max={50} value={inflasi} onChange={(e) => setInflasi(Number(e.target.value))} className={KELAS_INPUT} />
+        </Bidang>
+        <Bidang label="Perubahan kurs Rp/€ per tahun (%)" bantuan="Positif = Rupiah melemah, harga naik.">
+          <input type="number" step={0.5} min={-50} max={50} value={kurs} onChange={(e) => setKurs(Number(e.target.value))} className={KELAS_INPUT} />
+        </Bidang>
+      </div>
+      {galat && (
+        <p className="mt-3 text-sm text-merah">
+          Simulasi gagal dihitung{galat.status === 422 ? ": periksa batas nilai asumsi (inflasi −20…50%, kurs −50…50%)." : "."}
+        </p>
+      )}
+      {proyeksi && akhir && !galat && (
+        <>
+          <p className="mt-3 text-sm">
+            Dalam {bulan} bulan: <b className="angka">{formatRupiahSingkat(akhir.harga_rp)}</b>{" "}
+            <span className="text-tinta-2">
+              ({formatPersen(proyeksi.perubahan_total_persen, 1, true)}; kisaran {formatRupiahSingkat(akhir.bawah_rp)} –{" "}
+              {formatRupiahSingkat(akhir.atas_rp)})
+            </span>
+          </p>
+          <GrafikGaris
+            data={proyeksi.titik.map((t) => ({ bulan: t.bulan, harga: t.harga_rp, bawah: t.bawah_rp, atas: t.atas_rp }))}
+            kunciX="bulan"
+            seri={[
+              { key: "atas", label: "Batas atas ~95%", warna: SERI[1], putus: true },
+              { key: "harga", label: "Perkiraan harga", warna: SERI[0], titik: bulan <= 12 },
+              { key: "bawah", label: "Batas bawah ~95%", warna: SERI[1], putus: true },
+            ]}
+            labelX="Bulan ke depan"
+            labelY="Harga (Rp)"
+            formatY={(v) => formatJuta(v, 1)}
+            tinggi={240}
+          />
+          <p className="mt-1 text-xs text-redup">Rumus: {proyeksi.rumus}</p>
+        </>
+      )}
     </div>
   );
 }
@@ -472,36 +590,40 @@ function HasilPanel({ hasil, laptop }: { hasil: HasilPrediksi; laptop: LaptopDat
         <ol className="space-y-2 text-sm">
           <li className="flex flex-wrap justify-between gap-2 rounded-lg border border-garis bg-white p-3">
             <span>
-              <b>1.</b> Prediksi model pada tingkat harga dataset (sekitar {p.tahun_dasar_data})
+              <b>1.</b> Prediksi model (dilatih langsung dengan harga Rupiah)
             </span>
             <span className="angka font-medium">
-              {formatEuro(hasil.harga_dataset_eur)}{" "}
+              {formatRupiah(hasil.harga_idr)}{" "}
               <span className="text-xs text-redup">
-                ({formatEuro(hasil.rentang_dataset_eur[0])} – {formatEuro(hasil.rentang_dataset_eur[1])})
+                ({formatRupiahSingkat(hasil.rentang_idr[0])} – {formatRupiahSingkat(hasil.rentang_idr[1])})
               </span>
             </span>
           </li>
           <li className="flex flex-wrap justify-between gap-2 rounded-lg border border-garis bg-white p-3">
             <span>
-              <b>2.</b> × faktor inflasi zona euro {formatAngka(p.faktor_inflasi, 3)}{" "}
-              <span className="text-xs text-redup">
-                (HICP {formatAngka(p.hicp_terkini, 2)} pada {p.periode_hicp_terkini} ÷ rata-rata {p.tahun_dasar_data}{" "}
-                {formatAngka(p.hicp_rata_rata_tahun_dasar, 2)})
-              </span>
+              <b>2.</b> Padanan euro sekarang: ÷ kurs Rp{formatAngka(p.kurs_eur_idr, 0)}/€{" "}
+              <span className="text-xs text-redup">({p.tanggal_kurs})</span>
             </span>
             <span className="angka font-medium">{formatEuro(hasil.harga_sekarang_eur)}</span>
           </li>
           <li className="flex flex-wrap justify-between gap-2 rounded-lg border border-garis bg-white p-3">
             <span>
-              <b>3.</b> × kurs Rp{formatAngka(p.kurs_eur_idr, 0)}/€ <span className="text-xs text-redup">({p.tanggal_kurs})</span>
+              <b>3.</b> Padanan euro tingkat harga dataset (~{p.tahun_dasar_data}): ÷ faktor inflasi{" "}
+              {formatAngka(p.faktor_inflasi, 3)}{" "}
+              <span className="text-xs text-redup">
+                (HICP {formatAngka(p.hicp_terkini, 2)} pada {p.periode_hicp_terkini} ÷ rata-rata {p.tahun_dasar_data}{" "}
+                {formatAngka(p.hicp_rata_rata_tahun_dasar, 2)})
+              </span>
             </span>
-            <span className="angka font-medium">{formatRupiah(hasil.harga_idr)}</span>
+            <span className="angka font-medium">{formatEuro(hasil.harga_dataset_eur)}</span>
           </li>
         </ol>
         <p className="mt-2 text-xs text-tinta-2">
-          Penyesuaian inflasi menyetarakan nilai uang, bukan harga pasar laptop baru: laptop dengan spesifikasi setara data{" "}
-          {p.tahun_dasar_data} saat ini umumnya dijual lebih murah karena teknologinya sudah lama. Kisaran dihitung dari{" "}
-          {hasil.rentang.metode} (RMSE log = {formatAngka(hasil.rentang.rmse_log_cv, 3)}).
+          Harga dataset Kaggle (euro, sekitar {p.tahun_dasar_data}) sudah diubah ke Rupiah sebelum training dengan rumus harga €
+          × faktor inflasi × kurs, jadi langkah 2–3 hanya menampilkan padanan euronya. Konversi ini menyetarakan nilai uang,
+          bukan harga pasar laptop baru: laptop dengan spesifikasi setara data {p.tahun_dasar_data} saat ini umumnya dijual lebih
+          murah karena teknologinya sudah lama. Kisaran dihitung dari {hasil.rentang.metode} (RMSE log ={" "}
+          {formatAngka(hasil.rentang.rmse_log_cv, 3)}).
         </p>
         <details className="mt-2 text-xs text-redup">
           <summary className="cursor-pointer text-tinta-2">Sumber data penyesuaian harga</summary>
@@ -513,10 +635,12 @@ function HasilPanel({ hasil, laptop }: { hasil: HasilPrediksi; laptop: LaptopDat
         </details>
       </div>
 
+      <SimulasiKeDepan hasil={hasil} />
+
       <div>
         <h3 className="text-sm font-semibold">Fitur apa yang membuat harganya naik atau turun?</h3>
         <p className="mb-2 mt-1 text-xs text-tinta-2">
-          Titik awal adalah <b>laptop acuan</b> seharga {formatEuro(hasil.kontribusi.harga_acuan_euro)} (tingkat harga dataset):{" "}
+          Titik awal adalah <b>laptop acuan</b> seharga {formatRupiahSingkat(hasil.kontribusi.harga_acuan_rp)}:{" "}
           {Object.entries(acuan)
             .map(([k, v]) => `${labelFitur(k)} ${v}`)
             .join(", ")}
@@ -578,7 +702,7 @@ function TabelRiwayat({ riwayat }: { riwayat: RiwayatPrediksi }) {
               <tr key={r.id}>
                 <td className="whitespace-nowrap text-tinta-2">{formatTanggal(r.dibuat_pada)}</td>
                 <td>
-                  {i.company} · {i.type_name}
+                  {i.seri ?? i.company} · {i.type_name}
                   <div className="text-xs text-redup">
                     {i.inches} inci · {i.lebar_px}×{i.tinggi_px} · {i.os}
                   </div>

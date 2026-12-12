@@ -33,7 +33,7 @@ import numpy as np
 from sklearn.linear_model import LinearRegression
 
 from ml import evaluation as ev
-from ml.config import FOLDER_MODEL, FOLDER_OUTPUT, Z_95, ambil_pengaturan, info_penyesuaian_harga
+from ml.config import FOLDER_MODEL, FOLDER_OUTPUT, VERSI_FORMAT_MODEL, Z_95, ambil_pengaturan, info_penyesuaian_harga
 from ml.model import SPESIFIKASI_MODEL, RegresiLinearGradientDescent, buat_model, tambah_kolom_bias
 from ml.preprocessing import (
     FITUR_NUMERIK,
@@ -49,8 +49,11 @@ from ml.preprocessing import (
 # ---------------------------------------------------------------------------
 # Hyperparameter
 # ---------------------------------------------------------------------------
-# Gradient Descent: learning rate 0,1 berada jauh di bawah batas stabil
-# 2/λ_max (≈ 0,33 untuk data ini, dihitung ulang & dilaporkan setiap training).
+# Gradient Descent: learning rate 0,3 berada di bawah batas stabil 2/λ_max
+# (≈ 0,32 untuk data ini, dihitung ulang & dilaporkan setiap training).
+# Banyak iterasi dibutuhkan karena fitur seri produk membuat matriks X'X
+# "lonjong" (nilai eigen terkecil ~1e-4): arah yang jarang muncul di data
+# turun sangat lambat. Kecepatan konvergensi GD ~ λ_min/λ_max.
 # Toleransi 1e-14: berhenti jika penurunan MSE antar iterasi < 1e-14.
 HYPERPARAMETER_GD = {"learning_rate": 0.1, "n_iterasi": 20000, "toleransi": 1e-14}
 # Kandidat alpha Ridge (kelipatan 10, dipilih lewat 5-Fold CV)
@@ -422,6 +425,8 @@ def simpan_model(model_terlatih: dict, hasil: dict, folder: Path) -> dict[str, s
                 "model": model,
                 "nama": nama,
                 "label": hasil["model"][nama]["label"],
+                # dicek saat model dimuat (lihat ml/config.py VERSI_FORMAT_MODEL)
+                "versi_format": VERSI_FORMAT_MODEL,
                 # RMSE log dari CV dipakai API untuk rentang perkiraan harga
                 "rmse_log_cv": hasil["model"][nama]["cv"]["ringkasan"]["rmse_log"]["rata_rata"],
                 "dibuat_pada": hasil["dibuat_pada"],

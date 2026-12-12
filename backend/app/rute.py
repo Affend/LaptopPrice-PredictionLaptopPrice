@@ -11,6 +11,7 @@ Logika perhitungan tidak ditulis di sini.
     GET  /api/dataset/laptop       cari laptop di dataset (isi form sekali klik)
     GET  /api/options              pilihan dropdown form prediksi
     POST /api/predict              prediksi harga + simpan ke riwayat
+    POST /api/proyeksi             simulasi skenario harga ke depan (asumsi inflasi & kurs)
     GET  /api/models               daftar versi model & metrik
     GET  /api/evaluation/{id}      semua hasil evaluasi satu model
     GET  /api/predictions/history  riwayat prediksi
@@ -23,8 +24,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.layanan_dataset import cari_laptop
-from app.layanan_prediksi import hitung_prediksi
-from app.skema import InputPrediksi, ResponsPrediksi
+from app.layanan_prediksi import hitung_prediksi, proyeksi_harga
+from app.skema import InputPrediksi, InputProyeksi, ResponsPrediksi
 from db import repository
 
 router = APIRouter(prefix="/api")
@@ -103,6 +104,10 @@ def predict(input_: InputPrediksi, request: Request, session: Session = Depends(
         sah = [o["nilai"] for o in opsi[field]]
         if getattr(input_, field) not in sah:
             kesalahan.append({"kolom": field, "pesan": f"Nilai tidak dikenal. Pilihan yang sah: {', '.join(sah)}"})
+    if input_.seri is not None:
+        seri_sah = {o["nilai"] for o in opsi["seri"]}
+        if input_.seri not in seri_sah and input_.seri not in request.app.state.cache["seri_semua"]:
+            kesalahan.append({"kolom": "seri", "pesan": "Seri tidak dikenal. Kosongkan jika tidak tahu."})
     if kesalahan:
         raise HTTPException(status_code=422, detail={"pesan": "Input tidak valid", "kesalahan": kesalahan})
 
@@ -112,7 +117,7 @@ def predict(input_: InputPrediksi, request: Request, session: Session = Depends(
         model_version_id=aktif.id,
         input_={
             **input_.model_dump(),
-            # dicatat agar angka rupiah di riwayat bisa ditelusuri ulang
+            # dicatat agar padanan euro di riwayat bisa ditelusuri ulang
             "faktor_inflasi": hasil["penyesuaian_harga"]["faktor_inflasi"],
             "kurs_eur_idr": hasil["penyesuaian_harga"]["kurs_eur_idr"],
         },
@@ -120,6 +125,18 @@ def predict(input_: InputPrediksi, request: Request, session: Session = Depends(
         idr=hasil["harga_idr"],
     )
     return {"prediksi_id": tersimpan.id, "model": aktif.info(), **hasil}
+
+
+@router.post("/proyeksi")
+def proyeksi(input_: InputProyeksi):
+    """Simulasi skenario harga ke depan berdasarkan asumsi inflasi & kurs (bukan model ML)."""
+    return proyeksi_harga(
+        input_.harga_rp,
+        input_.rentang_rp,
+        input_.bulan,
+        input_.inflasi_tahunan_persen,
+        input_.perubahan_kurs_tahunan_persen,
+    )
 
 
 @router.get("/models")

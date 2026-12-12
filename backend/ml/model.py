@@ -232,14 +232,14 @@ class BaselineRataRata:
 
     Catatan skala: pipeline memodelkan y = ln(harga). Agar setelah
     dikembalikan dengan exp() tebakannya tepat sama dengan rata-rata harga
-    dalam euro, konstanta disimpan sebagai ln(rata-rata harga), bukan
+    dalam Rupiah, konstanta disimpan sebagai ln(rata-rata harga), bukan
     rata-rata dari ln(harga). (Rata-rata dari ln(harga) jika di-exp()
     menghasilkan rata-rata geometrik, yang lebih kecil dari rata-rata biasa.)
     """
 
     def fit(self, X: np.ndarray, y_log: np.ndarray) -> "BaselineRataRata":
-        harga_euro = np.exp(np.asarray(y_log, dtype=float))
-        self.rata_rata_harga_ = float(np.mean(harga_euro))
+        harga_rp = np.exp(np.asarray(y_log, dtype=float))
+        self.rata_rata_harga_ = float(np.mean(harga_rp))
         self.intercept_ = float(np.log(self.rata_rata_harga_))
         self.coef_ = np.zeros(np.asarray(X).shape[1])
         return self
@@ -275,8 +275,8 @@ class ModelHargaLaptop:
         """Prediksi pada skala ln(harga)."""
         return self.regresor.predict(self.preprocessor.transform(df_fitur))
 
-    def predict_euro(self, df_fitur) -> np.ndarray:
-        """Prediksi harga dalam euro: exp(prediksi ln harga)."""
+    def predict_harga(self, df_fitur) -> np.ndarray:
+        """Prediksi harga dalam Rupiah: exp(prediksi ln harga)."""
         return np.exp(self.predict_log(df_fitur))
 
     def kontribusi(self, df_fitur_satu_baris) -> dict:
@@ -300,7 +300,7 @@ class ModelHargaLaptop:
             per_fitur[asal] = per_fitur.get(asal, 0.0) + float(s)
         return {
             "intersep_log": float(self.regresor.intercept_),
-            "harga_acuan_euro": float(np.exp(self.regresor.intercept_)),
+            "harga_acuan_rp": float(np.exp(self.regresor.intercept_)),
             "fitur": [
                 {"fitur": f, "kontribusi_log": s, "efek_persen": (np.exp(s) - 1) * 100}
                 for f, s in sorted(per_fitur.items(), key=lambda kv: -abs(kv[1]))
